@@ -1,4 +1,13 @@
-# Pure Wiegensteuerung – v0.5.0 (experimentell)
+# Pure Wiegensteuerung – v0.6.0 (experimenteller Entwicklungsstand)
+
+## Neu in v0.6
+- Fehlerstatus `errorState` (historischer Schlüssel `shutdown`), UUID `dd4254fd-cd9d-4a82-b16d-93934f35a6e3`: ASCII 0 = kein Fehler gemeldet, 1 = Fehler gemeldet, andere oder fehlende Werte = unbekannt. Nutzerbeobachtung am 30.11.2026: Entlastung mit Testgewicht, rote LED, Original-App meldet einen Fehler; Motoraktivität 0, Fehlerstatus 1, Restzeit 154 s, Gesamtzeit 240 s, Stärke 10. Das ist keine vollständige Spezifikation der Schutzfunktion.
+- Fehleranzeige, keine automatische Quittierung oder Wiederanlauf, LED-Schreiben bei Fehler oder unbekanntem Status gesperrt. Motor-Schreibbefehle weiterhin vollständig deaktiviert. Die Zustandsprüfung allein ist keine Sicherheitsfreigabe.
+- Demo mit Stärke 10–20, Laufzeit 1–120 Minuten (beobachtete UI-Grenzen, keine verifizierten Hardwaregrenzen), Pause/Fortsetzen und Stopp. Diagnoseexport Schema 4 mit begrenztem Ereignisverlauf.
+- Flutter 3.50.1 / Dart 3.14.0 wurden vom Nutzer für den bisherigen Stand gemeldet. Abhängigkeiten unverändert. GitHub Actions bleibt entfernt.
+- v0.5 LED-Farbe und Helligkeit mit Rücklesen wurden vom Nutzer erfolgreich am Gerät getestet; v0.6 noch nicht kompiliert oder am Gerät geprüft.
+
+Die folgenden Angaben zu v0.5 und v0.4 sind historisch.
 
 ## Neu in v0.5
 Nur LED-Test: Farbe oder Helligkeit separat explizit senden, nur bei frisch gemeldetem inaktivem Motor, mit GATT-Schreibbestätigung und Rücklesen. Keine Motorbefehle und keine automatische Übertragung. Leseformat als experimentelles Schreibformat, Hardwareprüfung ausstehend. Notify für Akku, Ladestatus, Aktivität und Systemmeldung; Polling bleibt erhalten. Keine Sicherheitsüberwachung. Nur leer und beaufsichtigt testen.
@@ -34,6 +43,6 @@ flutter run
 Unter Windows ggf. `py tools/setup.py`. Erst nach erfolgreicher Analyse und Tests mit leerer Wiege und beaufsichtigt ausprobieren. Android-APK: `flutter build apk --debug`; Ergebnis `build/app/outputs/flutter-apk/app-debug.apk`. Für iOS `open ios/Runner.xcworkspace`, Signing & Capabilities konfigurieren und auf das eigene iPhone installieren; ggf. CocoaPods, Developer Mode und Apple-Account erforderlich. Es liegt kein kompiliertes APK/IPA bei. Die aktuelle Umgebung verfügt nicht über Flutter, Android SDK oder Xcode; der Build ist nicht ausgeführt worden.
 
 ## Belege und Grenzen
-`analyse/nrf_read_evidence.json` enthält 73 ASCII-Lese-/Notify-Beobachtungen aus dem vollständigen Log vom 30.11.2026 sowie die Zuordnung aller UUIDs. Die früheren APK- und HCI-Belege bleiben als historische Daten erhalten. Die Werte für Ladestatus, Systemmeldung und Zusatzbeleuchtung sind nicht abschließend interpretiert. Ein Leseformat beweist keine Schreibsemantik oder Sicherheitsgrenze. Vor Motorsteuerung sind Original-Schreibsequenzen und unabhängige technische Sicherheitsprüfung erforderlich.
+`analyse/nrf_read_evidence.json` enthält 73 ASCII-Lese-/Notify-Beobachtungen aus dem vollständigen Log vom 30.11.2026 sowie die Zuordnung aller UUIDs. Die früheren APK- und HCI-Belege bleiben als historische Daten erhalten. Ladestatus und Zusatzbeleuchtung sind nicht abschließend interpretiert; Fehlerstatus ist durch die oben genannte Beobachtung gestützt, weitere Fehlercodes und Quittierungssemantik bleiben offen. Ein Leseformat beweist keine Schreibsemantik oder Sicherheitsgrenze. Vor Motorsteuerung sind Original-Schreibsequenzen und unabhängige technische Sicherheitsprüfung erforderlich.
 
 `python3 tools/check_static.py` prüft die strukturelle Übereinstimmung und den eingeschränkten LED-Schreibpfad; dies ist keine Sicherheitsprüfung. Dart-Tests enthalten zusätzliche Parserfälle, wurden mangels SDK nicht ausgeführt. Kein APK/IPA vorhanden; keine Hardwaretests. 
