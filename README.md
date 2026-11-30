@@ -1,4 +1,9 @@
-# Pure Wiegensteuerung – v0.4.0
+# Pure Wiegensteuerung – v0.5.0 (experimentell)
+
+## Neu in v0.5
+Nur LED-Test: Farbe oder Helligkeit separat explizit senden, nur bei frisch gemeldetem inaktivem Motor, mit GATT-Schreibbestätigung und Rücklesen. Keine Motorbefehle und keine automatische Übertragung. Leseformat als experimentelles Schreibformat, Hardwareprüfung ausstehend. Notify für Akku, Ladestatus, Aktivität und Systemmeldung; Polling bleibt erhalten. Keine Sicherheitsüberwachung. Nur leer und beaufsichtigt testen.
+
+Die folgenden v0.4-Angaben sind historisch.
 
 Unabhängiger Flutter-Quellcode-Prototyp für Android und iOS. Nur Diagnose mit leerer Wiege und unter Aufsicht. Keine betriebsfähige Motorsteuerung, keine Sicherheitsüberwachung, nicht mit einem Baby verwenden.
 
@@ -15,12 +20,12 @@ Unabhängiger Flutter-Quellcode-Prototyp für Android und iOS. Nur Diagnose mit 
 Original-App trennen, nicht deinstallieren. Nur am leeren Gerät testen. Im Geräte-Tab eigenen Motor auswählen und bestätigen. Wiege-Tab zeigt Lesewerte, Farbe-Tab trennt Motorwerte und Demo. Bei Bedarf Diagnose-JSON im Geräte-Tab kopieren. Verbindung manuell trennen. Nicht als Anzeige für einen sicheren Motorzustand verwenden.
 
 ## Build
-Die nativen Flutter-Plattformordner werden absichtlich durch `tools/setup.py` mit dem lokal vorhandenen SDK erzeugt. Benötigt werden Python 3, Flutter mit Dart >=3.5 (Flutter 3.24 oder neuer; genaue SDK-Kombination noch nicht getestet), Android SDK bzw. für iOS macOS mit Xcode und gültiger Signierung. Internetzugriff zum erstmaligen Laden der Abhängigkeiten ist erforderlich. `flutter_blue_plus` ist auf 1.35.5 festgelegt; transitive Versionen werden beim ersten Build aufgelöst. Die `pubspec.lock` danach für reproduzierbare Builds aufbewahren. Lizenzbedingungen der Abhängigkeiten vor Verteilung prüfen.
+Die nativen Flutter-Plattformordner sind im Repository vorhanden; setup.py nicht erneut ausführen. Benötigt werden Python 3, Flutter mit Dart >=3.5 (Flutter 3.24 oder neuer; genaue SDK-Kombination noch nicht getestet), Android SDK bzw. für iOS macOS mit Xcode und gültiger Signierung. Internetzugriff zum erstmaligen Laden der Abhängigkeiten ist erforderlich. `flutter_blue_plus` verwendet ^2.3.16; pubspec.lock ist eingecheckt. Die `pubspec.lock` danach für reproduzierbare Builds aufbewahren. Lizenzbedingungen der Abhängigkeiten vor Verteilung prüfen.
 
 Im entpackten Projektordner:
 
 ```sh
-python3 tools/setup.py
+flutter pub get
 flutter analyze
 flutter test
 flutter run
@@ -31,4 +36,4 @@ Unter Windows ggf. `py tools/setup.py`. Erst nach erfolgreicher Analyse und Test
 ## Belege und Grenzen
 `analyse/nrf_read_evidence.json` enthält 73 ASCII-Lese-/Notify-Beobachtungen aus dem vollständigen Log vom 30.11.2026 sowie die Zuordnung aller UUIDs. Die früheren APK- und HCI-Belege bleiben als historische Daten erhalten. Die Werte für Ladestatus, Systemmeldung und Zusatzbeleuchtung sind nicht abschließend interpretiert. Ein Leseformat beweist keine Schreibsemantik oder Sicherheitsgrenze. Vor Motorsteuerung sind Original-Schreibsequenzen und unabhängige technische Sicherheitsprüfung erforderlich.
 
-`python3 tools/check_static.py` prüft die strukturelle Übereinstimmung und das Fehlen direkter Schreibaufrufe. Dart-Tests enthalten zusätzliche Parserfälle, wurden mangels SDK nicht ausgeführt. Kein APK/IPA vorhanden; keine Hardwaretests. 
+`python3 tools/check_static.py` prüft die strukturelle Übereinstimmung und den eingeschränkten LED-Schreibpfad; dies ist keine Sicherheitsprüfung. Dart-Tests enthalten zusätzliche Parserfälle, wurden mangels SDK nicht ausgeführt. Kein APK/IPA vorhanden; keine Hardwaretests. 
