@@ -39,7 +39,7 @@ class _PureHomeState extends State<PureHome> {
   Timer? freshnessTimer;
   final motorEvents = <Map<String, dynamic>>[];
   void recordMotorEvent(String key, String? value, String source) {
-    if (!['running', 'remaining', 'total', 'swing', 'shutdown', 'connection'].contains(key)) return;
+    if (!['running', 'remaining', 'total', 'swing', 'errorState', 'connection'].contains(key)) return;
     motorEvents.add({'time': DateTime.now().toIso8601String(), 'field': key, 'value': value, 'source': source});
     if (motorEvents.length > 300) motorEvents.removeAt(0);
   }
@@ -65,10 +65,17 @@ class _PureHomeState extends State<PureHome> {
   bool lightDraft = false;
   String lightStatus = '';
   final notifySubs = <StreamSubscription<List<int>>>[];
-  bool get canWriteLight => activeDevice != null && !busy && !reading && !writingLight && current('running') == '0' && current('rgb') != null && current('brightness') != null;
+  bool get canWriteLight => activeDevice != null && !busy && !reading && !writingLight && current('running') == '0' && current('errorState') == '0' && current('rgb') != null && current('brightness') != null;
+  // A reported fault is retained until a fresh explicit read or notification clears it.
+  bool faultReported = false;
   int generation = 0;
   bool get demoRunning => demoTimer?.isActive ?? false;
-  String get clock => '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+  String get clock => formatDuration(seconds);
+  String formatDuration(int n) {
+    final mm = ((n ~/ 60) % 60).toString().padLeft(2, '0');
+    final ss = (n % 60).toString().padLeft(2, '0');
+    return n >= 3600 ? '${n ~/ 3600}:$mm:$ss' : '$mm:$ss';
+  }
 
   @override
   void initState() {
@@ -166,7 +173,7 @@ class _PureHomeState extends State<PureHome> {
       }
       readable = found;
       await refresh();
-      for (final key in ['battery', 'charging', 'running', 'shutdown']) {
+      for (final key in ['battery', 'charging', 'running', 'errorState']) {
         final c = found[key]!;
         if (!c.properties.notify || !identical(activeDevice, d)) continue;
         final epoch = generation;
@@ -174,6 +181,7 @@ class _PureHomeState extends State<PureHome> {
           if (!mounted || epoch != generation) return;
           final value = decodeValue(key, bytes);
           setState(() {
+            if (key == 'errorState' && value != null) faultReported = value == '1';
             values[key] = value;
             sampled[key] = DateTime.now();
             recordMotorEvent(key, value, 'value stream');
@@ -235,6 +243,7 @@ class _PureHomeState extends State<PureHome> {
             next[key] = values[key]; times[key] = sampled[key]!;
           }
         }
+        if (next['errorState'] != null) faultReported = next['errorState'] == '1';
         values = next; sampled = times; status = 'Diagnose · aktualisiert';
         if (!lightDraft && next['rgb'] != null && next['brightness'] != null) {
           final rgb = next['rgb']!.split(',').map(int.parse).toList();
@@ -255,9 +264,18 @@ class _PureHomeState extends State<PureHome> {
     final epoch = generation;
     setState(() { writingLight = true; lightStatus = 'Übertrage …'; });
     try {
+      final error = readable['errorState'];
+      if (error == null) throw StateError('Fehlerstatus unbekannt');
+      final fault = decodeValue('errorState', await error.read(timeout: 5));
+      if (!mounted || epoch != generation) return;
+      setState(() {
+        if (fault != null) faultReported = fault == '1';
+        values['errorState'] = fault; sampled['errorState'] = DateTime.now();
+      });
+      if (fault != '0') throw StateError('Fehler gemeldet oder unbekannt');
       final running = decodeValue('running', await run.read(timeout: 5));
       if (!mounted || epoch != generation) return;
-      if (running != '0') throw StateError('Motor nicht als inaktiv gemeldet');
+      if (running != '0' || current('errorState') != '0') throw StateError('Motor nicht als inaktiv und fehlerfrei gemeldet');
       await c.write(bytes, withoutResponse: false, timeout: 5);
       if (!mounted || epoch != generation) return;
       final actual = decodeValue(key, await c.read(timeout: 5));
@@ -282,14 +300,25 @@ class _PureHomeState extends State<PureHome> {
   }
   String durationText(String key) {
     final n = int.tryParse(current(key) ?? '');
-    return n == null ? '—' : '${n ~/ 60}:${(n % 60).toString().padLeft(2, '0')}';
+    return n == null ? '—' : formatDuration(n);
   }
   List<Widget> liveWidgets() {
     final motor = MotorSnapshot.fromValues(current);
     final fraction = motor.fraction ?? 0.0;
+    final error = Theme.of(context).colorScheme.error;
     return [
       notice('LIVE-DIAGNOSE · Motorsteuerung gesperrt. LED-Test separat. Keine Sicherheitsüberwachung.'),
       ListTile(leading: const Icon(Icons.bluetooth), title: Text(profileName ?? 'Pure'), subtitle: Text(status), trailing: Text('${current('battery') ?? '—'} %')),
+      if (motor.errorState == MotorErrorState.reported || faultReported)
+        Card(color: Theme.of(context).colorScheme.errorContainer, child: ListTile(
+          leading: Icon(Icons.error_outline, color: error),
+          title: const Text('Ein Fehler ist aufgetreten'),
+          subtitle: Text(motor.errorState == MotorErrorState.reported ? 'Motor meldet einen Fehler. Federwiege überprüfen und Hinweise der Original-Bedienungsanleitung beachten. Kein automatischer Neustart.' : 'Zuletzt wurde ein Fehler gemeldet. Aktueller Fehlerstatus nicht bestätigt.'),
+        ))
+      else if (motor.errorState == MotorErrorState.unknown)
+        notice('Fehlerstatus unbekannt. Motorbefehle gesperrt.')
+      else
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('Kein Fehler gemeldet')),
       Center(child: SizedBox(width: 230, height: 230, child: Stack(alignment: Alignment.center, children: [
         SizedBox.expand(child: CircularProgressIndicator(value: fraction, strokeWidth: 12, backgroundColor: Colors.grey.shade200, color: const Color(0xffed809b))),
         Column(mainAxisSize: MainAxisSize.min, children: [Text(durationText('remaining'), style: Theme.of(context).textTheme.displayMedium), Text('von ${durationText('total')}'), Text(motor.label)]),
@@ -298,21 +327,21 @@ class _PureHomeState extends State<PureHome> {
       ListTile(title: const Text('Ladeindikator (vermutet)'), trailing: Text(current('charging') == '1' ? '1 · Netz/Laden?' : current('charging') ?? '—')),
       if (!motor.timerConsistent) notice('Timerwerte fehlen oder sind widersprüchlich.'),
       const Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [OutlinedButton(onPressed: null, child: Text('Start')), OutlinedButton(onPressed: null, child: Text('Pause')), OutlinedButton(onPressed: null, child: Text('Stopp'))]),
-      const Text('Motorbefehle gesperrt: Original-Schreibsequenzen und Sicherheitsprüfung fehlen.'),
+      Text(motor.startStatusClear && !faultReported ? 'Motorbefehle gesperrt: technische Sicherheitsprüfung und Schreibprotokoll noch nicht freigegeben.' : 'Start gesperrt: Aktivität oder Fehlerstatus nicht eindeutig freigegeben.'),
       FilledButton.tonal(onPressed: reading ? null : refresh, child: const Text('Werte aktualisieren')),
       OutlinedButton(onPressed: disconnect, child: const Text('Verbindung trennen')),
     ];
   }
   Future<void> copyProfile() async {
     final data = const JsonEncoder.withIndent('  ').convert({
-      'schema': 3, 'source': 'Pure Diagnose v0.6', 'device_name': profileName,
+      'schema': 4, 'source': 'Pure Diagnose v0.6', 'device_name': profileName,
       'mode': 'GATT read + experimental lighting only', 'motor_events': motorEvents, 'services': profile, 'values': values, 'sampled': sampled.map((k,v) => MapEntry(k,v.toIso8601String())),
     });
     await Clipboard.setData(ClipboardData(text: data));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Diagnose kopiert. In Chat einfügen.')));
   }
   void adjustTimer(int delta) {
-    setState(() { minutes += delta; if (demoRunning || demoPaused) seconds = (seconds + delta * 60).clamp(0, 90 * 60).toInt(); });
+    setState(() { minutes = (minutes + delta).clamp(minMinutes, maxMinutes).toInt(); if (demoRunning || demoPaused) seconds = (seconds + delta * 60).clamp(0, maxMinutes * 60).toInt(); });
   }
   void toggleDemo() {
     setState(() {
@@ -346,6 +375,7 @@ class _PureHomeState extends State<PureHome> {
   );
   List<Widget> disconnectedWidgets() => [
     notice('Verbindung verloren oder getrennt. Tatsächlicher Motorzustand unbekannt. Die App kann den Motor nicht stoppen.'),
+    if (faultReported) notice('Zuletzt wurde ein Motorfehler gemeldet; aktueller Fehlerstatus unbekannt.'),
     FilledButton(onPressed: () => setState(() => tab = 2), child: const Text('Geräte öffnen')),
     OutlinedButton(onPressed: () => setState(() => hadConnection = false), child: const Text('Zur lokalen Demo wechseln')),
   ];
@@ -357,12 +387,12 @@ class _PureHomeState extends State<PureHome> {
     Center(child: Text(clock, style: Theme.of(context).textTheme.displayMedium)),
     const SizedBox(height: 24),
     Text('Schwingstärke · Demo ${level.round()}', style: Theme.of(context).textTheme.titleMedium),
-    Slider(value: level, min: 16, max: 18, divisions: 2, label: '${level.round()}', onChanged: (v) => setState(() => level = v)),
+    Slider(value: level, min: minSwing.toDouble(), max: maxSwing.toDouble(), divisions: maxSwing - minSwing, label: '${level.round()}', onChanged: (v) => setState(() => level = v)),
     const Text('Laufzeit · Demo'),
     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      IconButton(onPressed: minutes <= 1 || ((demoRunning || demoPaused) && seconds <= 60) ? null : () => adjustTimer(-1), icon: const Icon(Icons.remove)),
+      IconButton(onPressed: minutes <= minMinutes || ((demoRunning || demoPaused) && seconds <= 60) ? null : () => adjustTimer(-1), icon: const Icon(Icons.remove)),
       Text('$minutes min'),
-      IconButton(onPressed: minutes >= 90 ? null : () => adjustTimer(1), icon: const Icon(Icons.add)),
+      IconButton(onPressed: minutes >= maxMinutes ? null : () => adjustTimer(1), icon: const Icon(Icons.add)),
     ]),
     OutlinedButton.icon(onPressed: () => setState(() => tab = 1), icon: const Icon(Icons.palette_outlined), label: const Text('Beleuchtung einstellen · Demo')),
     const SizedBox(height: 24),
