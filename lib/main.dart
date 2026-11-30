@@ -437,10 +437,10 @@ class _PureHomeState extends State<PureHome> {
       }
       requireSession(epoch);
       setState(() {
-        if (action == 'pause') motorPaused = values['errorState'] == '0' && !faultReported;
+        if (action == 'pause') motorPaused = values['running'] == '0' && values['errorState'] == '0' && !faultReported;
         if (['start','resume','stop'].contains(action)) motorPaused = false;
         motorUncertain = values['running'] == null || values['errorState'] == null;
-        if (action == 'stop' && values['running'] == '0') { countdown.stop(); displayTotal = null; }
+        if (action == 'stop' && values['running'] == '0' && !faultReported && values['errorState'] == '0') { countdown.stop(); displayTotal = null; }
         else if (['start','resume','pause','plus','minus'].contains(action)) {
           if (action == 'start') displayTotal = targetMinutes * 60;
           if (action == 'plus' && displayTotal != null) displayTotal = (displayTotal! + 60).clamp(60, 7200).toInt();
@@ -468,10 +468,6 @@ class _PureHomeState extends State<PureHome> {
     // In event mode this is a last-received value, never a proof of current state.
     return values[key];
   }
-  String durationText(String key) {
-    final n = int.tryParse(current(key) ?? '');
-    return n == null ? '—' : formatDuration(n);
-  }
   List<Widget> liveWidgets() {
     final motor = MotorSnapshot.fromValues(current);
     final shown = motorUncertain || faultReported || motor.errorState != MotorErrorState.clear ? null : countdown.stopped && motor.activity == MotorActivity.inactive ? targetMinutes * 60 : countdown.remaining;
@@ -498,7 +494,7 @@ class _PureHomeState extends State<PureHome> {
       ]))),
       ListTile(title: const Text('Schwingstärke'), trailing: Text(current('swing') ?? '—')),
       ListTile(title: const Text('Versorgung beim Einschalten'), trailing: Text(current('charging') == '1' ? 'Netz' : current('charging') == '0' ? 'Akku' : '—')),
-      if (!motor.timerConsistent) notice('Timerwerte fehlen oder sind widersprüchlich.'),
+      if (shown == null && !faultReported) notice('Restlaufzeit nicht bestätigt.'),
       if (motorTest) ...[
         if (motor.activity == MotorActivity.inactive && !motorPaused) ...[
         Text('Neue Laufzeit: $targetMinutes min'),
@@ -526,7 +522,7 @@ class _PureHomeState extends State<PureHome> {
         Text(motorStatus),
       ] else FilledButton.tonal(onPressed: busy || reading || writingLight ? null : () => enableMotorTest(true), child: const Text('Motor-Testmodus aktivieren')),
       if (motorUncertain) notice('Motorzustand nicht bestätigt. Physisch prüfen und Werte neu lesen.'),
-      FilledButton.tonal(onPressed: reading ? null : refresh, child: const Text('Werte aktualisieren')),
+      FilledButton.tonal(onPressed: reading || motorBusy || writingLight || busy ? null : refresh, child: const Text('Werte aktualisieren')),
       OutlinedButton(onPressed: motorBusy || writingLight || busy ? null : disconnect, child: const Text('Verbindung trennen')),
     ];
   }
