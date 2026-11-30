@@ -1,4 +1,7 @@
-# Pure Wiegensteuerung – v0.6.0 (experimenteller Entwicklungsstand)
+# Pure Wiegensteuerung – v0.6.1 (experimentell)
+
+## Neu in v0.6.1
+Lokale Countdown-Schätzung mit monotoner Uhr, Rücksetzen der Anzeige nach bestätigtem Stopp, kompakte laufende Bedienung und Stärke ±1. Issues #2–#5. Hardwaretest von v0.6 durch Nutzer erfolgreich (Start, Steuerung, Pause, Zeitverlängerung); neue Änderungen noch nicht kompiliert oder am Gerät geprüft. Keine Sicherheitsfreigabe.
 
 ## Neu in v0.6
 - Fehlerstatus `errorState` (historischer Schlüssel `shutdown`), UUID `dd4254fd-cd9d-4a82-b16d-93934f35a6e3`: ASCII 0 = kein Fehler gemeldet, 1 = Fehler gemeldet, andere oder fehlende Werte = unbekannt. Nutzerbeobachtung am 30.11.2026: Entlastung mit Testgewicht, rote LED, Original-App meldet einen Fehler; Motoraktivität 0, Fehlerstatus 1, Restzeit 154 s, Gesamtzeit 240 s, Stärke 10. Das ist keine vollständige Spezifikation der Schutzfunktion.
