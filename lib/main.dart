@@ -6,6 +6,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'protocol.dart';
 import 'motor_state.dart';
 import 'motor_commands.dart';
+import 'countdown.dart';
 import 'color_picker.dart';
 
 void main() => runApp(const PureApp());
@@ -65,6 +66,16 @@ class _PureHomeState extends State<PureHome> {
   bool motorTest = false;
   bool motorBusy = false;
   bool motorPaused = false;
+  final countdown = MotorCountdown();
+  bool expiryChecked = false;
+  int? displayTotal;
+  void syncCountdown() {
+    if (motorUncertain || faultReported || values['errorState'] != '0' || !['0','1'].contains(values['running'])) { countdown.invalidate(); return; }
+    if (countdown.stopped && values['running'] == '0') return;
+    final remaining = int.tryParse(values['remaining'] ?? '');
+    countdown.sync(remaining, active: values['running'] == '1');
+    if (remaining != null && remaining > 0) expiryChecked = false;
+  }
   bool motorUncertain = false;
   int targetMinutes = 5;
   int targetSwing = 10;
@@ -107,7 +118,14 @@ class _PureHomeState extends State<PureHome> {
   @override
   void initState() {
     super.initState();
-    freshnessTimer = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted && activeDevice != null) setState(() {}); });
+    freshnessTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || activeDevice == null) return;
+      setState(() {});
+      if (countdown.running && countdown.remaining == 0 && !expiryChecked && !busy && !reading && !writingLight && !motorBusy) {
+        expiryChecked = true;
+        unawaited(refresh());
+      }
+    });
     adapterSub = FlutterBluePlus.adapterState.listen((value) {
       if (mounted) setState(() => adapter = value);
     }, onError: (Object e) => message('Bluetooth: $e'));
@@ -211,7 +229,10 @@ class _PureHomeState extends State<PureHome> {
             values[key] = value;
             sampled[key] = DateTime.now();
             recordMotorEvent(key, value, 'value stream');
-            if (key == 'errorState' && value != '0') motorPaused = false;
+            if (key == 'errorState' && value != '0') { motorPaused = false; countdown.invalidate(); }
+            if (key == 'running' && value == '0') countdown.freeze();
+            if (key == 'running' && value == '1' && !countdown.running) countdown.invalidate();
+            if (key == 'running' && value == null) countdown.invalidate();
           });
         });
         notifySubs.add(sub);
@@ -241,6 +262,7 @@ class _PureHomeState extends State<PureHome> {
     for (final sub in notifySubs) { unawaited(sub.cancel()); }
     notifySubs.clear();
     subscribed.clear();
+    countdown.invalidate(); expiryChecked = false; displayTotal = null;
     motorTest = false; motorPaused = false; motorUncertain = true; motorStatus = '';
     lightDraft = false;
     lightStatus = '';
@@ -280,6 +302,7 @@ class _PureHomeState extends State<PureHome> {
         values = next; sampled = times; status = 'Diagnose · aktualisiert';
         motorUncertain = next['running'] == null || next['errorState'] == null;
         if (next['running'] == '1' || next['errorState'] != '0') motorPaused = false;
+        syncCountdown();
         if (!lightDraft && next['rgb'] != null && next['brightness'] != null) {
           final rgb = next['rgb']!.split(',').map(int.parse).toList();
           demoHsv = HSVColor.fromColor(Color.fromARGB(255,rgb[0],rgb[1],rgb[2]));
@@ -287,7 +310,7 @@ class _PureHomeState extends State<PureHome> {
         }
       });
     } catch (e) {
-      if (mounted && epoch == generation) setState(() {values = {}; sampled = {}; motorUncertain = true; status = 'Lesefehler; Motorzustand unbekannt: $e';});
+      if (mounted && epoch == generation) setState(() {values = {}; sampled = {}; countdown.invalidate(); motorUncertain = true; status = 'Lesefehler; Motorzustand unbekannt: $e';});
     } finally { if (mounted) setState(() => reading = false); else reading = false; }
   }
   Future<void> writeLight(String key, String payload) async {
@@ -401,6 +424,13 @@ class _PureHomeState extends State<PureHome> {
         case 'pause':
         case 'stop': await commands.stop(); await readMotorValue(epoch, 'remaining'); break;
         case 'swing': await commands.setSwing(targetSwing); break;
+        case 'swingPlus':
+        case 'swingMinus':
+          final actual = int.tryParse(await readMotorValue(epoch, 'swing') ?? '');
+          if (actual == null || actual < minSwing || actual > maxSwing) throw StateError('Schwingstärke unbekannt');
+          final next = actual + (action == 'swingPlus' ? 1 : -1);
+          if (next >= minSwing && next <= maxSwing) await commands.setSwing(next);
+          break;
         case 'plus': await commands.changeRemaining(60); break;
         case 'minus': await commands.changeRemaining(-60); break;
         default: throw StateError('Unbekannte Aktion');
@@ -409,12 +439,20 @@ class _PureHomeState extends State<PureHome> {
       setState(() {
         if (action == 'pause') motorPaused = values['errorState'] == '0' && !faultReported;
         if (['start','resume','stop'].contains(action)) motorPaused = false;
-        motorUncertain = false;
+        motorUncertain = values['running'] == null || values['errorState'] == null;
+        if (action == 'stop' && values['running'] == '0') { countdown.stop(); displayTotal = null; }
+        else if (['start','resume','pause','plus','minus'].contains(action)) {
+          if (action == 'start') displayTotal = targetMinutes * 60;
+          if (action == 'plus' && displayTotal != null) displayTotal = (displayTotal! + 60).clamp(60, 7200).toInt();
+          if (action == 'minus' && displayTotal != null) displayTotal = (displayTotal! - 60).clamp(60, 7200).toInt();
+          syncCountdown();
+        }
+        if (['swing','swingPlus','swingMinus'].contains(action)) targetSwing = (int.tryParse(values['swing'] ?? '') ?? targetSwing).clamp(minSwing,maxSwing).toInt();
         motorStatus = 'Geräterückmeldung bestätigt';
       });
     } catch (e) {
       if (mounted && epoch == generation) setState(() {
-        motorUncertain = true; motorPaused = false;
+        motorUncertain = true; motorPaused = false; countdown.invalidate();
         values.remove('running'); sampled.remove('running');
         motorStatus = 'Befehl nicht vollständig bestätigt: $e. Motorzustand unbekannt. Physisch prüfen; ggf. ausschalten.';
       });
@@ -436,7 +474,9 @@ class _PureHomeState extends State<PureHome> {
   }
   List<Widget> liveWidgets() {
     final motor = MotorSnapshot.fromValues(current);
-    final fraction = motor.fraction ?? 0.0;
+    final shown = motorUncertain || faultReported || motor.errorState != MotorErrorState.clear ? null : countdown.stopped && motor.activity == MotorActivity.inactive ? targetMinutes * 60 : countdown.remaining;
+    final total = countdown.stopped ? targetMinutes * 60 : displayTotal ?? motor.total;
+    final fraction = shown != null && total != null && total > 0 ? (shown / total).clamp(0.0,1.0).toDouble() : 0.0;
     final error = Theme.of(context).colorScheme.error;
     return [
       notice(motorTest ? 'MOTOR-TEST · Nur ohne Baby und beaufsichtigt. Keine Sicherheitsüberwachung.' : 'LIVE-DIAGNOSE · Testmodus in Info aktivieren.'),
@@ -454,17 +494,24 @@ class _PureHomeState extends State<PureHome> {
         const ListTile(leading: Icon(Icons.info_outline), title: Text('Kein Fehler gemeldet')),
       Center(child: SizedBox(width: 230, height: 230, child: Stack(alignment: Alignment.center, children: [
         SizedBox.expand(child: CircularProgressIndicator(value: fraction, strokeWidth: 12, backgroundColor: Colors.grey.shade200, color: const Color(0xffed809b))),
-        Column(mainAxisSize: MainAxisSize.min, children: [Text(durationText('remaining'), style: Theme.of(context).textTheme.displayMedium), Text('von ${durationText('total')}'), Text(motor.label)]),
+        Column(mainAxisSize: MainAxisSize.min, children: [Text(shown == null ? '—' : formatDuration(shown), style: Theme.of(context).textTheme.displayMedium), Text(countdown.stopped ? 'Gewählte Laufzeit' : countdown.running ? 'Restlaufzeit (geschätzt)' : 'Restlaufzeit'), Text(motor.label)]),
       ]))),
       ListTile(title: const Text('Schwingstärke'), trailing: Text(current('swing') ?? '—')),
       ListTile(title: const Text('Versorgung beim Einschalten'), trailing: Text(current('charging') == '1' ? 'Netz' : current('charging') == '0' ? 'Akku' : '—')),
       if (!motor.timerConsistent) notice('Timerwerte fehlen oder sind widersprüchlich.'),
       if (motorTest) ...[
+        if (motor.activity == MotorActivity.inactive && !motorPaused) ...[
         Text('Neue Laufzeit: $targetMinutes min'),
         Slider(value: targetMinutes.toDouble(), min: minMinutes.toDouble(), max: maxMinutes.toDouble(), divisions: maxMinutes-minMinutes, label: '$targetMinutes min', onChanged: motorSettingsReady ? (v) => setState(() => targetMinutes = v.round()) : null),
         Text('Gewählte Schwingstärke: $targetSwing'),
         Slider(value: targetSwing.toDouble(), min: minSwing.toDouble(), max: maxSwing.toDouble(), divisions: maxSwing-minSwing, label: '$targetSwing', onChanged: motorSettingsReady ? (v) => setState(() => targetSwing = v.round()) : null),
         OutlinedButton(onPressed: motorSettingsReady ? () => runMotor('swing') : null, child: const Text('Stärke senden')),
+        ],
+        if (motor.activity != MotorActivity.unknown) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          IconButton(onPressed: motorSettingsReady && motor.swing != null && motor.swing! > minSwing ? () => runMotor('swingMinus') : null, icon: const Icon(Icons.remove)),
+          Text('Stärke ${motor.swing ?? "—"}'),
+          IconButton(onPressed: motorSettingsReady && motor.swing != null && motor.swing! < maxSwing ? () => runMotor('swingPlus') : null, icon: const Icon(Icons.add)),
+        ]),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           IconButton(onPressed: motorSettingsReady ? () => runMotor('minus') : null, icon: const Icon(Icons.remove)),
           const Text('Restzeit ± 1 min'),
@@ -485,7 +532,7 @@ class _PureHomeState extends State<PureHome> {
   }
   Future<void> copyProfile() async {
     final data = const JsonEncoder.withIndent('  ').convert({
-      'schema': 4, 'source': 'Pure Diagnose v0.6', 'device_name': profileName,
+      'schema': 4, 'source': 'Pure Diagnose v0.6.1', 'device_name': profileName,
       'mode': motorTest ? 'experimental motor test' : 'diagnosis and LED', 'polling': pollingEnabled, 'subscriptions': subscribed.toList(), 'motor_events': motorEvents, 'services': profile, 'values': values, 'sampled': sampled.map((k,v) => MapEntry(k,v.toIso8601String())),
     });
     await Clipboard.setData(ClipboardData(text: data));
@@ -515,7 +562,7 @@ class _PureHomeState extends State<PureHome> {
   Widget notice(String text) => Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(text)));
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Pure Wiegensteuerung'), actions: const [Padding(padding: EdgeInsets.all(16), child: Text('v0.6'))]),
+    appBar: AppBar(title: const Text('Pure Wiegensteuerung'), actions: const [Padding(padding: EdgeInsets.all(16), child: Text('v0.6.1'))]),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: tab == 0 ? (activeDevice != null ? liveWidgets() : hadConnection ? disconnectedWidgets() : demoWidgets()) : tab == 1 ? colorWidgets() : tab == 2 ? deviceWidgets() : infoWidgets())),
     bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i), destinations: const [
       NavigationDestination(icon: Icon(Icons.child_care), label: 'Wiege'),
