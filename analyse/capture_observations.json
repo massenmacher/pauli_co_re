@@ -1,0 +1,296 @@
+[
+  {
+    "handle": "0x0039",
+    "kind": "write",
+    "ascii": "0",
+    "truncated": false
+  },
+  {
+    "handle": "0x0057",
+    "kind": "write",
+    "ascii": "16",
+    "truncated": false
+  },
+  {
+    "handle": "0x0057",
+    "kind": "notification",
+    "ascii": "16",
+    "truncated": false
+  },
+  {
+    "handle": "0x0048",
+    "kind": "write",
+    "ascii": "900",
+    "truncated": false
+  },
+  {
+    "handle": "0x0039",
+    "kind": "write",
+    "ascii": "1",
+    "truncated": false
+  },
+  {
+    "handle": "0x0039",
+    "kind": "notification",
+    "ascii": "1",
+    "truncated": false
+  },
+  {
+    "handle": "0x0057",
+    "kind": "write",
+    "ascii": "17",
+    "truncated": false
+  },
+  {
+    "handle": "0x0057",
+    "kind": "notification",
+    "ascii": "17",
+    "truncated": false
+  },
+  {
+    "handle": "0x0057",
+    "kind": "write",
+    "ascii": "18",
+    "truncated": false
+  },
+  {
+    "handle": "0x0057",
+    "kind": "notification",
+    "ascii": "18",
+    "truncated": false
+  },
+  {
+    "handle": "0x0057",
+    "kind": "write",
+    "ascii": "17",
+    "truncated": false
+  },
+  {
+    "handle": "0x0057",
+    "kind": "notification",
+    "ascii": "17",
+    "truncated": false
+  },
+  {
+    "handle": "0x0057",
+    "kind": "write",
+    "ascii": "16",
+    "truncated": false
+  },
+  {
+    "handle": "0x0057",
+    "kind": "notification",
+    "ascii": "16",
+    "truncated": false
+  },
+  {
+    "handle": "0x002a",
+    "kind": "notification",
+    "ascii": "87",
+    "truncated": false
+  },
+  {
+    "handle": "0x0048",
+    "kind": "write",
+    "ascii": "928",
+    "truncated": false
+  },
+  {
+    "handle": "0x0048",
+    "kind": "write",
+    "ascii": "987",
+    "truncated": false
+  },
+  {
+    "handle": "0x0048",
+    "kind": "write",
+    "ascii": "104",
+    "truncated": true
+  },
+  {
+    "handle": "0x0048",
+    "kind": "write",
+    "ascii": "110",
+    "truncated": true
+  },
+  {
+    "handle": "0x0048",
+    "kind": "write",
+    "ascii": "110",
+    "truncated": true
+  },
+  {
+    "handle": "0x0048",
+    "kind": "write",
+    "ascii": "116",
+    "truncated": true
+  },
+  {
+    "handle": "0x0048",
+    "kind": "write",
+    "ascii": "122",
+    "truncated": true
+  },
+  {
+    "handle": "0x0048",
+    "kind": "write",
+    "ascii": "128",
+    "truncated": true
+  },
+  {
+    "handle": "0x0048",
+    "kind": "write",
+    "ascii": "128",
+    "truncated": true
+  },
+  {
+    "handle": "0x0039",
+    "kind": "write",
+    "ascii": "0",
+    "truncated": false
+  },
+  {
+    "handle": "0x0039",
+    "kind": "notification",
+    "ascii": "0",
+    "truncated": false
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "166",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "166",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "166",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "166",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "159",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "138",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "117",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "90,",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "80,",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "75,",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "57,",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "53,",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "53,",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "53,",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "0,2",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "0,2",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "0,2",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "0,1",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "0,2",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "1,0",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "1,0",
+    "truncated": true
+  },
+  {
+    "handle": "0x0066",
+    "kind": "write",
+    "ascii": "1,0",
+    "truncated": true
+  },
+  {
+    "handle": "0x0068",
+    "kind": "write",
+    "ascii": "18",
+    "truncated": false
+  }
+]

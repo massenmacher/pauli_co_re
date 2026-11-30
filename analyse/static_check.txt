@@ -1,0 +1,2 @@
+PASS: 5 Services, 10 Characteristics, 73 Log-Beobachtungen; keine direkten Schreib-/Notify-Aufrufe.
+Nicht geprüft: Dart-Kompilierung, Plugin, Hardware, Sicherheitsverhalten.

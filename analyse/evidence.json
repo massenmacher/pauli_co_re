@@ -1,0 +1,66 @@
+{
+  "source": "Pauli & Co 1.1.2 (38).apks / split_config.arm64_v8a.apk / lib/arm64-v8a/libapp.so",
+  "sha256": "fc0adfdac351f2c7f58eb5a43864c242f908a0acec674a3652bf2c4bff6ee9f6",
+  "size": 7340976,
+  "dart_vm": "3.2.3 stable, from libflutter.so",
+  "method": "Regex on binary; offsets in bytes, no semantic mapping",
+  "uuid_matches": [
+    {
+      "offset": "0x34e1d",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3"
+    },
+    {
+      "offset": "0x3be88",
+      "uuid": "c4156a37-244b-4bd9-8720-ef152e0d2a1a"
+    },
+    {
+      "offset": "0x44ce8",
+      "uuid": "5244aab8-b4a5-48c6-838d-fd447247e3b8"
+    },
+    {
+      "offset": "0x48ab1",
+      "uuid": "c1a8fbf1-bbcb-4de8-ac90-a2584b0ef284"
+    },
+    {
+      "offset": "0x4bde9",
+      "uuid": "b206b37f-e7ab-4e5b-abd3-ad608f84b7f6"
+    },
+    {
+      "offset": "0x4f527",
+      "uuid": "3b886a9a-e55b-4b8a-8710-5c657371412f"
+    },
+    {
+      "offset": "0x5502e",
+      "uuid": "04eb84ff-a86d-4695-92e5-588701d83ed5"
+    },
+    {
+      "offset": "0x5cd57",
+      "uuid": "d7c0dd24-ff2c-4736-a6fa-ce9687593542"
+    },
+    {
+      "offset": "0x86414",
+      "uuid": "5bee211b-fd32-4c89-975d-1a6c02f3437c"
+    },
+    {
+      "offset": "0x89685",
+      "uuid": "24f76ad3-2ad6-4d70-bb93-9d7fd5f691c9"
+    },
+    {
+      "offset": "0x9574d",
+      "uuid": "d9c6087f-d536-4d38-bfd7-6bba43d52161"
+    },
+    {
+      "offset": "0x9e4ba",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e"
+    },
+    {
+      "offset": "0xa2626",
+      "uuid": "600441c1-fd6a-40a8-ba02-8acd479d0fc1"
+    },
+    {
+      "offset": "0xa9749",
+      "uuid": "00002902-0000-1000-8000-00805f9b34fb"
+    }
+  ],
+  "verified_motor_commands": []
+}

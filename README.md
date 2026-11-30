@@ -1,0 +1,34 @@
+# Pure Wiegensteuerung – v0.4.0
+
+Unabhängiger Flutter-Quellcode-Prototyp für Android und iOS. Nur Diagnose mit leerer Wiege und unter Aufsicht. Keine betriebsfähige Motorsteuerung, keine Sicherheitsüberwachung, nicht mit einem Baby verwenden.
+
+## Neu in v0.4
+- 5 individuelle Dienste und 10 Characteristics aus den nRF-Connect-Logs, exakte Prüfung der Service/Characteristic-Paare vor dem Lesen.
+- Manuell bestätigte Verbindung; sequenzielle Leseabfragen alle fünf Sekunden nach Abschluss der vorherigen Abfrage. Keine Notify-Abonnements in dieser Version und keine direkten GATT-Schreibbefehle.
+- Live-Diagnose mit Akkustand, Motoraktivität, Rest-/Gesamtlaufzeit und Schwingstärke. Ring zeigt gemessene Restlaufzeit, keinen unabhängigen Live-Countdown. Pause und Stopp nicht unterscheidbar.
+- Farbtab mit tatsächlichen RGB-/Helligkeitswerten separat von der lokalen HSV-Simulation. Keine Initialisierung auf 100 % am Motor.
+- Ladestatus ist eine Hypothese; zwei unbekannte Parameter bleiben unverändert. Diagnosewerte werden bei Verbindungsverlust oder Lesefehler verworfen. Keine automatische Wiederverbindung oder automatischer Start.
+- JSON-Export des aktuell gelesenen Profils mit Zeitstempeln. Keine MAC-Adresse im Export. Vor Weitergabe prüfen.
+- Offline im eigenen App-Code; Abhängigkeiten und Plattformverhalten separat prüfen.
+
+## Diagnose
+Original-App trennen, nicht deinstallieren. Nur am leeren Gerät testen. Im Geräte-Tab eigenen Motor auswählen und bestätigen. Wiege-Tab zeigt Lesewerte, Farbe-Tab trennt Motorwerte und Demo. Bei Bedarf Diagnose-JSON im Geräte-Tab kopieren. Verbindung manuell trennen. Nicht als Anzeige für einen sicheren Motorzustand verwenden.
+
+## Build
+Die nativen Flutter-Plattformordner werden absichtlich durch `tools/setup.py` mit dem lokal vorhandenen SDK erzeugt. Benötigt werden Python 3, Flutter mit Dart >=3.5 (Flutter 3.24 oder neuer; genaue SDK-Kombination noch nicht getestet), Android SDK bzw. für iOS macOS mit Xcode und gültiger Signierung. Internetzugriff zum erstmaligen Laden der Abhängigkeiten ist erforderlich. `flutter_blue_plus` ist auf 1.35.5 festgelegt; transitive Versionen werden beim ersten Build aufgelöst. Die `pubspec.lock` danach für reproduzierbare Builds aufbewahren. Lizenzbedingungen der Abhängigkeiten vor Verteilung prüfen.
+
+Im entpackten Projektordner:
+
+```sh
+python3 tools/setup.py
+flutter analyze
+flutter test
+flutter run
+```
+
+Unter Windows ggf. `py tools/setup.py`. Erst nach erfolgreicher Analyse und Tests mit leerer Wiege und beaufsichtigt ausprobieren. Android-APK: `flutter build apk --debug`; Ergebnis `build/app/outputs/flutter-apk/app-debug.apk`. Für iOS `open ios/Runner.xcworkspace`, Signing & Capabilities konfigurieren und auf das eigene iPhone installieren; ggf. CocoaPods, Developer Mode und Apple-Account erforderlich. Es liegt kein kompiliertes APK/IPA bei. Die aktuelle Umgebung verfügt nicht über Flutter, Android SDK oder Xcode; der Build ist nicht ausgeführt worden.
+
+## Belege und Grenzen
+`analyse/nrf_read_evidence.json` enthält 73 ASCII-Lese-/Notify-Beobachtungen aus dem vollständigen Log vom 30.11.2026 sowie die Zuordnung aller UUIDs. Die früheren APK- und HCI-Belege bleiben als historische Daten erhalten. Die Werte für Ladestatus, Systemmeldung und Zusatzbeleuchtung sind nicht abschließend interpretiert. Ein Leseformat beweist keine Schreibsemantik oder Sicherheitsgrenze. Vor Motorsteuerung sind Original-Schreibsequenzen und unabhängige technische Sicherheitsprüfung erforderlich.
+
+`python3 tools/check_static.py` prüft die strukturelle Übereinstimmung und das Fehlen direkter Schreibaufrufe. Dart-Tests enthalten zusätzliche Parserfälle, wurden mangels SDK nicht ausgeführt. Kein APK/IPA vorhanden; keine Hardwaretests. 

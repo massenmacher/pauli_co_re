@@ -1,0 +1,62 @@
+PAULI & CO PURE – STATISCHE APK-ANALYSE
+Quelle: Pauli & Co 1.1.2 (38).apks / split_config.arm64_v8a.apk / lib/arm64-v8a/libapp.so
+SHA256 libapp.so: fc0adfdac351f2c7f58eb5a43864c242f908a0acec674a3652bf2c4bff6ee9f6
+Methode: GNU strings -a -t x; selektierte lesbare Zeichenketten mit hexadezimalen Dateioffsets.
+Grenzen: keine Dekompilierung, keine verifizierte UUID-Zuordnung, keine verifizierten Schreibwerte oder Sicherheitsgrenzen. UUIDs sind Kandidaten, nicht alle zwingend motorspezifisch. Keine Motorsteuerung implementiert.
+
+ROHFUNDE
+  2bf98 BluetoothServiceExtension|get#timerLevelCharacteristic
+  33c8f rgbToAscii
+  34e1d dd4254fd-cd9d-4a82-b16d-93934f35a6e3
+  37fd1 colorCharacteristic is null
+  3be88 c4156a37-244b-4bd9-8720-ef152e0d2a1a
+  3ccd2 listenToSwingLevel - interval is null
+  3d55e listenToSwingLevel - interval: 
+  4232c BluetoothServiceExtension|get#rgbBrightnessCharacteristic
+  44ce8 5244aab8-b4a5-48c6-838d-fd447247e3b8
+  464bc package:pauli_app/app/features/motor_controlling/motor_reporsiotry.dart
+  48382 package:pauli_app/features/error/presentation/providers/error_handler.g.dart
+  48ab1 c1a8fbf1-bbcb-4de8-ac90-a2584b0ef284
+  4bde9 b206b37f-e7ab-4e5b-abd3-ad608f84b7f6
+  4f527 3b886a9a-e55b-4b8a-8710-5c657371412f
+  534db BluetoothServiceExtension|get#swingLevelCharacteristic
+  5502e 04eb84ff-a86d-4695-92e5-588701d83ed5
+  552c8 package:pauli_app/app/features/motor_controlling/ble_services/swing_level_service.dart
+  5c30b package:pauli_app/app/features/motor_controlling/ble_services/rgb_service.dart
+  5cd57 d7c0dd24-ff2c-4736-a6fa-ce9687593542
+  600a8 asciiToRGB
+  604b3 writeCharacteristic
+  607c3 package:pauli_app/app/features/motor_controlling/ble_services/timer_level_service.dart
+  60e8a BmWriteCharacteristicRequest
+  622b1 package:pauli_app/app/features/motor_controlling/ble_services/battery_service.dart
+  62df4 BluetoothServiceExtension|get#batteryLevelCharacteristic
+  65a27 BluetoothServiceExtension|get#rgbColorCharacteristic
+  65f38 package:pauli_app/app/features/timer/countdown_timer_provider.dart
+  66ee3 getSwingLevel is null
+  6802a package:pauli_app/app/features/timer/countdown_timer_provider.g.dart
+  69647 getSwingLevel
+  698ae runStateCharacteristic is null
+  6d801 package:pauli_app/app/features/motor_controlling/ble_services/device_state_service.dart
+  6f3e4 package:pauli_app/app/features/motor_controlling/ble_services/ble_service_service.dart
+  76c99 getSwingLevel - interval is null
+  7b279 getSwingLevel - stringValue: 
+  7e019 brightnessCharacteristic is null
+  80ef8 getSwingLevel - interval: 
+  8417a package:pauli_app/app/features/motor_controlling/ble_service_extension.dart
+  8634e package:pauli_app/app/features/motor_controlling/motor_reporsiotry.g.dart
+  86414 5bee211b-fd32-4c89-975d-1a6c02f3437c
+  89685 24f76ad3-2ad6-4d70-bb93-9d7fd5f691c9
+  91135 rainbowCharacteristic is null
+  93247 package:pauli_app/app/features/motor_controlling/bluetooth_constants.dart
+  9574d d9c6087f-d536-4d38-bfd7-6bba43d52161
+  95e67 listenToSwingLevel
+  979d5 BluetoothServiceExtension|get#runStateCharacteristic
+  98cac BluetoothServiceExtension|get#errorStateCharacteristic
+  9b81b package:pauli_app/app/features/motor_controlling/ble_services/ble_service_service.g.dart8
+  9d24e BluetoothServiceExtension|get#rgbRainbowCharacteristic
+  9e4ba b2ecc691-88af-46c5-8979-c3883fc2283e
+  9fe0a package:pauli_app/app/features/motor_controlling/bluetooths_service_service.dart
+  a2626 600441c1-fd6a-40a8-ba02-8acd479d0fc1
+  a82c5 package:pauli_app/features/error/presentation/providers/error_handler.dart
+  a9749 00002902-0000-1000-8000-00805f9b34fb
+  ac387 timerLevelCharacteristic is null

@@ -1,0 +1,520 @@
+{
+  "groups": [
+    {
+      "service": "5bee211b-fd32-4c89-975d-1a6c02f3437c",
+      "fields": [
+        {
+          "key": "battery",
+          "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+          "label": "Akkustand"
+        },
+        {
+          "key": "charging",
+          "uuid": "c804b020-9d55-44c7-b1ef-469bbd0042ec",
+          "label": "Ladestatus (vermutet)"
+        }
+      ]
+    },
+    {
+      "service": "c1a8fbf1-bbcb-4de8-ac90-a2584b0ef284",
+      "fields": [
+        {
+          "key": "running",
+          "uuid": "b206b37f-e7ab-4e5b-abd3-ad608f84b7f6",
+          "label": "Motoraktivität"
+        },
+        {
+          "key": "shutdown",
+          "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+          "label": "Systemmeldung (unbekannt)"
+        }
+      ]
+    },
+    {
+      "service": "3b886a9a-e55b-4b8a-8710-5c657371412f",
+      "fields": [
+        {
+          "key": "remaining",
+          "uuid": "04eb84ff-a86d-4695-92e5-588701d83ed5",
+          "label": "Restlaufzeit"
+        },
+        {
+          "key": "total",
+          "uuid": "ca1b497a-fa83-4810-be34-d217001e307f",
+          "label": "Gesamtlaufzeit"
+        }
+      ]
+    },
+    {
+      "service": "d7c0dd24-ff2c-4736-a6fa-ce9687593542",
+      "fields": [
+        {
+          "key": "swing",
+          "uuid": "600441c1-fd6a-40a8-ba02-8acd479d0fc1",
+          "label": "Schwingstärke"
+        }
+      ]
+    },
+    {
+      "service": "c4156a37-244b-4bd9-8720-ef152e0d2a1a",
+      "fields": [
+        {
+          "key": "rgb",
+          "uuid": "24f76ad3-2ad6-4d70-bb93-9d7fd5f691c9",
+          "label": "RGB"
+        },
+        {
+          "key": "brightness",
+          "uuid": "5244aab8-b4a5-48c6-838d-fd447247e3b8",
+          "label": "Helligkeit"
+        },
+        {
+          "key": "extra",
+          "uuid": "a4feaf2d-f0ae-4598-aa82-3f7c860e38a9",
+          "label": "Unbekannte Beleuchtung"
+        }
+      ]
+    }
+  ],
+  "observations": [
+    {
+      "time": "21:17:24.252",
+      "kind": "Read Response",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:17:25.702",
+      "kind": "Read Response",
+      "uuid": "c804b020-9d55-44c7-b1ef-469bbd0042ec",
+      "value": "0"
+    },
+    {
+      "time": "21:17:28.288",
+      "kind": "Read Response",
+      "uuid": "b206b37f-e7ab-4e5b-abd3-ad608f84b7f6",
+      "value": "0"
+    },
+    {
+      "time": "21:17:30.044",
+      "kind": "Read Response",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "0"
+    },
+    {
+      "time": "21:17:32.189",
+      "kind": "Read Response",
+      "uuid": "04eb84ff-a86d-4695-92e5-588701d83ed5",
+      "value": "875"
+    },
+    {
+      "time": "21:17:34.479",
+      "kind": "Read Response",
+      "uuid": "ca1b497a-fa83-4810-be34-d217001e307f",
+      "value": "900"
+    },
+    {
+      "time": "21:17:36.382",
+      "kind": "Read Response",
+      "uuid": "600441c1-fd6a-40a8-ba02-8acd479d0fc1",
+      "value": "18"
+    },
+    {
+      "time": "21:17:38.529",
+      "kind": "Read Response",
+      "uuid": "24f76ad3-2ad6-4d70-bb93-9d7fd5f691c9",
+      "value": "255,0,45"
+    },
+    {
+      "time": "21:17:39.257",
+      "kind": "Read Response",
+      "uuid": "5244aab8-b4a5-48c6-838d-fd447247e3b8",
+      "value": "50"
+    },
+    {
+      "time": "21:17:40.229",
+      "kind": "Read Response",
+      "uuid": "a4feaf2d-f0ae-4598-aa82-3f7c860e38a9",
+      "value": "75"
+    },
+    {
+      "time": "21:17:42.733",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:18:22.811",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:18:43.157",
+      "kind": "Notification",
+      "uuid": "b206b37f-e7ab-4e5b-abd3-ad608f84b7f6",
+      "value": "1"
+    },
+    {
+      "time": "21:19:03.064",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "80"
+    },
+    {
+      "time": "21:19:44.696",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:20:08.826",
+      "kind": "Notification",
+      "uuid": "b206b37f-e7ab-4e5b-abd3-ad608f84b7f6",
+      "value": "0"
+    },
+    {
+      "time": "21:20:22.719",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:20:46.218",
+      "kind": "Read Response",
+      "uuid": "600441c1-fd6a-40a8-ba02-8acd479d0fc1",
+      "value": "10"
+    },
+    {
+      "time": "21:20:48.216",
+      "kind": "Read Response",
+      "uuid": "600441c1-fd6a-40a8-ba02-8acd479d0fc1",
+      "value": "10"
+    },
+    {
+      "time": "21:20:49.536",
+      "kind": "Read Response",
+      "uuid": "24f76ad3-2ad6-4d70-bb93-9d7fd5f691c9",
+      "value": "40,20,20"
+    },
+    {
+      "time": "21:20:50.168",
+      "kind": "Read Response",
+      "uuid": "5244aab8-b4a5-48c6-838d-fd447247e3b8",
+      "value": "45"
+    },
+    {
+      "time": "21:20:51.532",
+      "kind": "Read Response",
+      "uuid": "a4feaf2d-f0ae-4598-aa82-3f7c860e38a9",
+      "value": "75"
+    },
+    {
+      "time": "21:20:52.700",
+      "kind": "Read Response",
+      "uuid": "a4feaf2d-f0ae-4598-aa82-3f7c860e38a9",
+      "value": "75"
+    },
+    {
+      "time": "21:20:52.899",
+      "kind": "Read Response",
+      "uuid": "a4feaf2d-f0ae-4598-aa82-3f7c860e38a9",
+      "value": "75"
+    },
+    {
+      "time": "21:20:59.723",
+      "kind": "Read Response",
+      "uuid": "c804b020-9d55-44c7-b1ef-469bbd0042ec",
+      "value": "0"
+    },
+    {
+      "time": "21:21:01.721",
+      "kind": "Read Response",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:21:02.706",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:21:04.012",
+      "kind": "Read Response",
+      "uuid": "b206b37f-e7ab-4e5b-abd3-ad608f84b7f6",
+      "value": "0"
+    },
+    {
+      "time": "21:21:05.426",
+      "kind": "Read Response",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "0"
+    },
+    {
+      "time": "21:21:06.987",
+      "kind": "Read Response",
+      "uuid": "04eb84ff-a86d-4695-92e5-588701d83ed5",
+      "value": "788"
+    },
+    {
+      "time": "21:21:08.400",
+      "kind": "Read Response",
+      "uuid": "ca1b497a-fa83-4810-be34-d217001e307f",
+      "value": "900"
+    },
+    {
+      "time": "21:21:09.816",
+      "kind": "Read Response",
+      "uuid": "600441c1-fd6a-40a8-ba02-8acd479d0fc1",
+      "value": "10"
+    },
+    {
+      "time": "21:21:12.547",
+      "kind": "Read Response",
+      "uuid": "24f76ad3-2ad6-4d70-bb93-9d7fd5f691c9",
+      "value": "40,20,20"
+    },
+    {
+      "time": "21:21:14.153",
+      "kind": "Read Response",
+      "uuid": "5244aab8-b4a5-48c6-838d-fd447247e3b8",
+      "value": "45"
+    },
+    {
+      "time": "21:21:14.640",
+      "kind": "Read Response",
+      "uuid": "a4feaf2d-f0ae-4598-aa82-3f7c860e38a9",
+      "value": "75"
+    },
+    {
+      "time": "21:21:42.757",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:22:22.855",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:23:02.727",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:23:10.448",
+      "kind": "Notification",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "1"
+    },
+    {
+      "time": "21:23:10.470",
+      "kind": "Notification",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "1"
+    },
+    {
+      "time": "21:23:10.472",
+      "kind": "Notification",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "1"
+    },
+    {
+      "time": "21:23:10.472",
+      "kind": "Notification",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "1"
+    },
+    {
+      "time": "21:24:39.788",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:25:19.813",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:25:20.927",
+      "kind": "Read Response",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:25:21.953",
+      "kind": "Read Response",
+      "uuid": "c804b020-9d55-44c7-b1ef-469bbd0042ec",
+      "value": "0"
+    },
+    {
+      "time": "21:25:24.342",
+      "kind": "Read Response",
+      "uuid": "b206b37f-e7ab-4e5b-abd3-ad608f84b7f6",
+      "value": "0"
+    },
+    {
+      "time": "21:25:26.583",
+      "kind": "Read Response",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "0"
+    },
+    {
+      "time": "21:25:28.876",
+      "kind": "Read Response",
+      "uuid": "04eb84ff-a86d-4695-92e5-588701d83ed5",
+      "value": "60"
+    },
+    {
+      "time": "21:25:29.410",
+      "kind": "Read Response",
+      "uuid": "ca1b497a-fa83-4810-be34-d217001e307f",
+      "value": "60"
+    },
+    {
+      "time": "21:25:31.315",
+      "kind": "Read Response",
+      "uuid": "600441c1-fd6a-40a8-ba02-8acd479d0fc1",
+      "value": "16"
+    },
+    {
+      "time": "21:25:33.071",
+      "kind": "Read Response",
+      "uuid": "600441c1-fd6a-40a8-ba02-8acd479d0fc1",
+      "value": "16"
+    },
+    {
+      "time": "21:25:34.629",
+      "kind": "Read Response",
+      "uuid": "24f76ad3-2ad6-4d70-bb93-9d7fd5f691c9",
+      "value": "141,80,80"
+    },
+    {
+      "time": "21:25:35.117",
+      "kind": "Read Response",
+      "uuid": "5244aab8-b4a5-48c6-838d-fd447247e3b8",
+      "value": "47"
+    },
+    {
+      "time": "21:25:35.751",
+      "kind": "Read Response",
+      "uuid": "a4feaf2d-f0ae-4598-aa82-3f7c860e38a9",
+      "value": "75"
+    },
+    {
+      "time": "21:25:59.876",
+      "kind": "Notification",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:26:11.973",
+      "kind": "Read Response",
+      "uuid": "c804b020-9d55-44c7-b1ef-469bbd0042ec",
+      "value": "0"
+    },
+    {
+      "time": "21:26:13.016",
+      "kind": "Read Response",
+      "uuid": "c804b020-9d55-44c7-b1ef-469bbd0042ec",
+      "value": "0"
+    },
+    {
+      "time": "21:26:13.775",
+      "kind": "Read Response",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:26:14.487",
+      "kind": "Notification",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "1"
+    },
+    {
+      "time": "21:26:14.487",
+      "kind": "Notification",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "1"
+    },
+    {
+      "time": "21:26:14.487",
+      "kind": "Notification",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "1"
+    },
+    {
+      "time": "21:26:14.487",
+      "kind": "Notification",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "1"
+    },
+    {
+      "time": "21:26:27.036",
+      "kind": "Read Response",
+      "uuid": "b2ecc691-88af-46c5-8979-c3883fc2283e",
+      "value": "81"
+    },
+    {
+      "time": "21:26:27.962",
+      "kind": "Read Response",
+      "uuid": "c804b020-9d55-44c7-b1ef-469bbd0042ec",
+      "value": "1"
+    },
+    {
+      "time": "21:26:30.351",
+      "kind": "Read Response",
+      "uuid": "b206b37f-e7ab-4e5b-abd3-ad608f84b7f6",
+      "value": "0"
+    },
+    {
+      "time": "21:26:30.839",
+      "kind": "Read Response",
+      "uuid": "dd4254fd-cd9d-4a82-b16d-93934f35a6e3",
+      "value": "0"
+    },
+    {
+      "time": "21:26:32.641",
+      "kind": "Read Response",
+      "uuid": "04eb84ff-a86d-4695-92e5-588701d83ed5",
+      "value": "60"
+    },
+    {
+      "time": "21:26:33.032",
+      "kind": "Read Response",
+      "uuid": "ca1b497a-fa83-4810-be34-d217001e307f",
+      "value": "60"
+    },
+    {
+      "time": "21:26:34.644",
+      "kind": "Read Response",
+      "uuid": "600441c1-fd6a-40a8-ba02-8acd479d0fc1",
+      "value": "16"
+    },
+    {
+      "time": "21:26:37.228",
+      "kind": "Read Response",
+      "uuid": "24f76ad3-2ad6-4d70-bb93-9d7fd5f691c9",
+      "value": "141,80,80"
+    },
+    {
+      "time": "21:26:37.665",
+      "kind": "Read Response",
+      "uuid": "5244aab8-b4a5-48c6-838d-fd447247e3b8",
+      "value": "100"
+    },
+    {
+      "time": "21:26:38.295",
+      "kind": "Read Response",
+      "uuid": "a4feaf2d-f0ae-4598-aa82-3f7c860e38a9",
+      "value": "75"
+    }
+  ],
+  "write_commands_verified": false
+}

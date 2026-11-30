@@ -1,0 +1,12 @@
+  2b7f2 PauliBrightnessSlider
+  37317 SelectedBrightness.
+  3a0a1 package:pauli_app/app/features/color_picker/providers/brightness_picker_provider.dart
+  4232c BluetoothServiceExtension|get#rgbBrightnessCharacteristic
+  45e86 HSVColor.fromColor
+  52e42 SelectedBrightness
+  58818 getBrightness
+  7a3e2 package:flex_color_picker/src/color_wheel_picker.dart
+  7ebc6 sendBrightness
+  851a6 package:pauli_app/app/features/color_picker/providers/brightness_picker_provider.g.dart
+  86ad9 setBrightness
+  a573b receiveBrightness

@@ -1,0 +1,16 @@
+import json,re
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+e=json.loads((root/'analyse/nrf_read_evidence.json').read_text())
+p=(root/'lib/protocol.dart').read_text(); m=(root/'lib/main.dart').read_text()
+assert len(e['groups'])==5
+fields=[f for g in e['groups'] for f in g['fields']]; assert len(fields)==10
+for g in e['groups']:
+ for f in g['fields']:
+  assert f"'{f['key']}': ('{g['service']}', '{f['uuid']}'" in p
+assert all(o['uuid'] in {f['uuid'] for f in fields} for o in e['observations'])
+assert not re.search(r'\.(write|writeDescriptor|setNotifyValue|createBond|requestMtu)\s*\(',m)
+assert 'entry.value.read(timeout: 5)' in m
+assert 'subscribeToServicesChanged: false' in m
+print(f'PASS: 5 Services, 10 Characteristics, {len(e["observations"])} Log-Beobachtungen; keine direkten Schreib-/Notify-Aufrufe.')
+print('Nicht geprüft: Dart-Kompilierung, Plugin, Hardware, Sicherheitsverhalten.')
