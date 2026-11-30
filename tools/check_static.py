@@ -9,8 +9,12 @@ for g in e['groups']:
  for f in g['fields']:
   assert f"'{f['key']}': ('{g['service']}', '{f['uuid']}'" in p
 assert all(o['uuid'] in {f['uuid'] for f in fields} for o in e['observations'])
-assert not re.search(r'\.(write|writeDescriptor|setNotifyValue|createBond|requestMtu)\s*\(',m)
+assert not re.search(r'\.(writeDescriptor|createBond|requestMtu)\s*\(',m)
+assert len(re.findall(r'\.write\s*\(',m)) == 1
+assert "!['rgb', 'brightness'].contains(key)" in m
+assert 'c.write(bytes, withoutResponse: false, timeout: 5)' in m
+assert "['battery', 'charging', 'running', 'shutdown']" in m
 assert 'entry.value.read(timeout: 5)' in m
 assert 'subscribeToServicesChanged: false' in m
-print(f'PASS: 5 Services, 10 Characteristics, {len(e["observations"])} Log-Beobachtungen; keine direkten Schreib-/Notify-Aufrufe.')
+print(f'PASS: 5 Services, 10 Characteristics, {len(e["observations"])} Log-Beobachtungen; LED-Schreibpfad und Notify-Allowlist vorhanden (nur strukturell).')
 print('Nicht geprüft: Dart-Kompilierung, Plugin, Hardware, Sicherheitsverhalten.')
