@@ -18,6 +18,12 @@ void main() {
     expect(decodeValue('brightness', '47'.codeUnits), '47');
     expect(decodeValue('battery', '101'.codeUnits), isNull);
     expect(decodeValue('running', '2'.codeUnits), isNull);
+    expect(fields['errorState']!.$2, 'dd4254fd-cd9d-4a82-b16d-93934f35a6e3');
+    expect(decodeValue('errorState', '0'.codeUnits), '0');
+    expect(decodeValue('errorState', '1'.codeUnits), '1');
+    expect(decodeValue('errorState', '2'.codeUnits), isNull);
+    expect(decodeValue('errorState', '00'.codeUnits), isNull);
+    expect(decodeValue('errorState', []), isNull);
     expect(decodeValue('remaining', '788'.codeUnits), '788');
     expect(decodeValue('remaining', [255]), isNull);
   });
