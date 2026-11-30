@@ -33,7 +33,7 @@ const fields = <String, (String, String, String)>{
   'battery': ('5bee211b-fd32-4c89-975d-1a6c02f3437c', 'b2ecc691-88af-46c5-8979-c3883fc2283e', 'Akkustand'),
   'charging': ('5bee211b-fd32-4c89-975d-1a6c02f3437c', 'c804b020-9d55-44c7-b1ef-469bbd0042ec', 'Ladestatus (vermutet)'),
   'running': ('c1a8fbf1-bbcb-4de8-ac90-a2584b0ef284', 'b206b37f-e7ab-4e5b-abd3-ad608f84b7f6', 'Motoraktivität'),
-  'shutdown': ('c1a8fbf1-bbcb-4de8-ac90-a2584b0ef284', 'dd4254fd-cd9d-4a82-b16d-93934f35a6e3', 'Systemmeldung (unbekannt)'),
+  'errorState': ('c1a8fbf1-bbcb-4de8-ac90-a2584b0ef284', 'dd4254fd-cd9d-4a82-b16d-93934f35a6e3', 'Fehlerstatus'),
   'remaining': ('3b886a9a-e55b-4b8a-8710-5c657371412f', '04eb84ff-a86d-4695-92e5-588701d83ed5', 'Restlaufzeit'),
   'total': ('3b886a9a-e55b-4b8a-8710-5c657371412f', 'ca1b497a-fa83-4810-be34-d217001e307f', 'Gesamtlaufzeit'),
   'swing': ('d7c0dd24-ff2c-4736-a6fa-ce9687593542', '600441c1-fd6a-40a8-ba02-8acd479d0fc1', 'Schwingstärke'),
@@ -52,6 +52,6 @@ String? decodeValue(String key, List<int> bytes) {
   if (!RegExp(r'^\d{1,9}$').hasMatch(value)) return null;
   final n = int.parse(value);
   if ((key == 'battery' || key == 'brightness') && n > 100) return null;
-  if ((key == 'running' || key == 'charging') && n > 1) return null;
+  if ((key == 'running' || key == 'charging' || key == 'errorState') && value != '0' && value != '1') return null;
   return value;
 }
