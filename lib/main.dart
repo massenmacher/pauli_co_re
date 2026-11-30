@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'protocol.dart';
 import 'motor_state.dart';
+import 'motor_commands.dart';
 import 'color_picker.dart';
 
 void main() => runApp(const PureApp());
@@ -60,12 +61,38 @@ class _PureHomeState extends State<PureHome> {
   Map<String, String?> values = {};
   Map<String, DateTime> sampled = {};
   Timer? poll;
+  bool pollingEnabled = false;
+  bool motorTest = false;
+  bool motorBusy = false;
+  bool motorPaused = false;
+  bool motorUncertain = false;
+  int targetMinutes = 5;
+  int targetSwing = 10;
+  String motorStatus = '';
+  final subscribed = <String>{};
+  bool get motorReady => activeDevice != null && !busy && !reading && !writingLight && !motorBusy && motorTest;
+  bool get motorSettingsReady => motorReady && !motorUncertain && !faultReported && values['errorState'] == '0';
+  void configurePoll() {
+    poll?.cancel(); poll = null;
+    if (pollingEnabled && activeDevice != null) poll = Timer.periodic(const Duration(seconds: 5), (_) => refresh());
+  }
+  Future<void> enableMotorTest(bool enable) async {
+    if (!enable) { setState(() { motorTest = false; motorPaused = false; }); return; }
+    final epoch = generation;
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Motor-Testmodus'),
+      content: const Text('Nur beaufsichtigter Test ohne Baby. Physischer Ausschalter muss erreichbar sein. Keine geprüfte Ersatzsteuerung. Schutzfehler werden nicht zurückgesetzt.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Abbrechen')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Test freigeben'))],
+    ));
+    if (!mounted || epoch != generation || activeDevice == null || busy || motorBusy || writingLight || reading || ok != true) return;
+    setState(() => motorTest = true);
+  }
   bool reading = false;
   bool writingLight = false;
   bool lightDraft = false;
   String lightStatus = '';
   final notifySubs = <StreamSubscription<List<int>>>[];
-  bool get canWriteLight => activeDevice != null && !busy && !reading && !writingLight && current('running') == '0' && current('errorState') == '0' && current('rgb') != null && current('brightness') != null;
+  bool get canWriteLight => activeDevice != null && !busy && !reading && !writingLight && !motorBusy && values['running'] == '0' && values['errorState'] == '0' && !faultReported && values['rgb'] != null && values['brightness'] != null;
   // A reported fault is retained until a fresh explicit read or notification clears it.
   bool faultReported = false;
   int generation = 0;
@@ -172,10 +199,9 @@ class _PureHomeState extends State<PureHome> {
         found[entry.key] = matches.single;
       }
       readable = found;
-      await refresh();
-      for (final key in ['battery', 'charging', 'running', 'errorState']) {
+      for (final key in ['battery', 'charging', 'running', 'errorState', 'swing']) {
         final c = found[key]!;
-        if (!c.properties.notify || !identical(activeDevice, d)) continue;
+        if (!(c.properties.notify || c.properties.indicate) || !identical(activeDevice, d)) continue;
         final epoch = generation;
         final sub = c.onValueReceived.listen((bytes) {
           if (!mounted || epoch != generation) return;
@@ -185,16 +211,21 @@ class _PureHomeState extends State<PureHome> {
             values[key] = value;
             sampled[key] = DateTime.now();
             recordMotorEvent(key, value, 'value stream');
+            if (key == 'errorState' && value != '0') motorPaused = false;
           });
         });
         notifySubs.add(sub);
-        try { await c.setNotifyValue(true); } catch (_) {
+        try {
+          await c.setNotifyValue(true);
+          if (epoch == generation) subscribed.add(key);
+        } catch (_) {
           await sub.cancel();
           notifySubs.remove(sub);
         }
       }
       if (mounted && identical(activeDevice, d)) {
-        poll = Timer.periodic(const Duration(seconds: 5), (_) => refresh());
+        await refresh();
+        if (mounted && identical(activeDevice, d)) configurePoll();
       }
     } catch (e) {
       try { await d.disconnect(); } catch (_) {}
@@ -209,6 +240,8 @@ class _PureHomeState extends State<PureHome> {
     generation++;
     for (final sub in notifySubs) { unawaited(sub.cancel()); }
     notifySubs.clear();
+    subscribed.clear();
+    motorTest = false; motorPaused = false; motorUncertain = true; motorStatus = '';
     lightDraft = false;
     lightStatus = '';
     poll?.cancel(); poll = null;
@@ -223,7 +256,7 @@ class _PureHomeState extends State<PureHome> {
     finally { if (mounted) setState(() {busy = false; status = 'Nicht verbunden; Motorzustand unbekannt.';}); }
   }
   Future<void> refresh() async {
-    if (reading || writingLight || activeDevice == null || readable.isEmpty) return;
+    if (reading || writingLight || motorBusy || activeDevice == null || readable.isEmpty) return;
     reading = true;
     final epoch = generation;
     final next = <String, String?>{};
@@ -245,6 +278,8 @@ class _PureHomeState extends State<PureHome> {
         }
         if (next['errorState'] != null) faultReported = next['errorState'] == '1';
         values = next; sampled = times; status = 'Diagnose · aktualisiert';
+        motorUncertain = next['running'] == null || next['errorState'] == null;
+        if (next['running'] == '1' || next['errorState'] != '0') motorPaused = false;
         if (!lightDraft && next['rgb'] != null && next['brightness'] != null) {
           final rgb = next['rgb']!.split(',').map(int.parse).toList();
           demoHsv = HSVColor.fromColor(Color.fromARGB(255,rgb[0],rgb[1],rgb[2]));
@@ -252,8 +287,8 @@ class _PureHomeState extends State<PureHome> {
         }
       });
     } catch (e) {
-      if (mounted && epoch == generation) setState(() {values = {}; sampled = {}; status = 'Lesefehler; Motorzustand unbekannt: $e';});
-    } finally { reading = false; }
+      if (mounted && epoch == generation) setState(() {values = {}; sampled = {}; motorUncertain = true; status = 'Lesefehler; Motorzustand unbekannt: $e';});
+    } finally { if (mounted) setState(() => reading = false); else reading = false; }
   }
   Future<void> writeLight(String key, String payload) async {
     if (!canWriteLight || !['rgb', 'brightness'].contains(key)) return;
@@ -293,9 +328,106 @@ class _PureHomeState extends State<PureHome> {
       if (mounted) setState(() => writingLight = false);
     }
   }
+  void requireSession(int epoch) {
+    if (!mounted || epoch != generation || activeDevice == null || !motorTest) {
+      throw StateError('Testverbindung nicht mehr verfügbar');
+    }
+  }
+
+  Future<String?> readMotorValue(int epoch, String key) async {
+    requireSession(epoch);
+    final c = readable[key];
+    if (c == null) throw StateError('Characteristic fehlt: $key');
+    final value = decodeValue(key, await c.read(timeout: 5));
+    requireSession(epoch);
+    setState(() {
+      values[key] = value;
+      sampled[key] = DateTime.now();
+      if (key == 'errorState' && value != null) faultReported = value == '1';
+      recordMotorEvent(key, value, 'targeted read');
+    });
+    return value;
+  }
+
+  Future<String?> writeMotorValue(int epoch, String key, String payload) async {
+    requireSession(epoch);
+    if (!['running', 'remaining', 'swing'].contains(key)) throw StateError('Schreiben nicht erlaubt');
+    final c = readable[key];
+    final bytes = ascii.encode(payload);
+    if (c == null || !c.properties.write || decodeValue(key, bytes) != payload) throw StateError('Ungültiger Schreibbefehl');
+    final n = int.parse(payload);
+    if ((key == 'remaining' && (n < 60 || n > maxMinutes * 60)) ||
+        (key == 'swing' && (n < minSwing || n > maxSwing))) throw RangeError('Testgrenze');
+    if (!(key == 'running' && payload == '0')) {
+      if (await readMotorValue(epoch, 'errorState') != '0' || faultReported) throw StateError('Fehlerstatus nicht frei');
+    }
+    requireSession(epoch);
+    // onValueReceived includes read responses; before the write there is no
+    // concurrent GATT read, so accept only matching post-write stream values.
+    final response = Completer<String>();
+    StreamSubscription<List<int>>? sub;
+    if (subscribed.contains(key)) {
+      sub = c.onValueReceived.listen((bytes) {
+        if (epoch == generation && !response.isCompleted && decodeValue(key, bytes) == payload) response.complete(payload);
+      });
+    }
+    try {
+      await c.write(bytes, withoutResponse: false, timeout: 5);
+      requireSession(epoch);
+      recordMotorEvent(key, payload, 'write response');
+      if (sub != null) {
+        final notified = await response.future.timeout(const Duration(milliseconds: 700), onTimeout: () => '');
+        requireSession(epoch);
+        if (notified == payload && values[key] == payload) {
+          recordMotorEvent(key, payload, 'matching value stream');
+          return payload;
+        }
+      }
+      return await readMotorValue(epoch, key);
+    } finally {
+      await sub?.cancel();
+    }
+  }
+
+  Future<void> runMotor(String action) async {
+    if (!motorReady || (action != 'stop' && action != 'pause' && !motorSettingsReady)) return;
+    final epoch = generation;
+    final commands = MotorCommands(read: (key) => readMotorValue(epoch, key), writeConfirmed: (key, payload) => writeMotorValue(epoch, key, payload));
+    setState(() { motorBusy = true; motorStatus = 'Übertrage …'; });
+    try {
+      switch (action) {
+        case 'start': await commands.startNew(swing: targetSwing, minutes: targetMinutes); break;
+        case 'resume': await commands.resume(); break;
+        case 'pause':
+        case 'stop': await commands.stop(); await readMotorValue(epoch, 'remaining'); break;
+        case 'swing': await commands.setSwing(targetSwing); break;
+        case 'plus': await commands.changeRemaining(60); break;
+        case 'minus': await commands.changeRemaining(-60); break;
+        default: throw StateError('Unbekannte Aktion');
+      }
+      requireSession(epoch);
+      setState(() {
+        if (action == 'pause') motorPaused = values['errorState'] == '0' && !faultReported;
+        if (['start','resume','stop'].contains(action)) motorPaused = false;
+        motorUncertain = false;
+        motorStatus = 'Geräterückmeldung bestätigt';
+      });
+    } catch (e) {
+      if (mounted && epoch == generation) setState(() {
+        motorUncertain = true; motorPaused = false;
+        values.remove('running'); sampled.remove('running');
+        motorStatus = 'Befehl nicht vollständig bestätigt: $e. Motorzustand unbekannt. Physisch prüfen; ggf. ausschalten.';
+      });
+    } finally {
+      if (mounted) setState(() => motorBusy = false);
+    }
+  }
+
   String? current(String key) {
     final time = sampled[key];
-    if (activeDevice == null || time == null || DateTime.now().difference(time) > const Duration(seconds: 12)) return null;
+    if (activeDevice == null || time == null) return null;
+    if (pollingEnabled && DateTime.now().difference(time) > const Duration(seconds: 12)) return null;
+    // In event mode this is a last-received value, never a proof of current state.
     return values[key];
   }
   String durationText(String key) {
@@ -307,7 +439,8 @@ class _PureHomeState extends State<PureHome> {
     final fraction = motor.fraction ?? 0.0;
     final error = Theme.of(context).colorScheme.error;
     return [
-      notice('LIVE-DIAGNOSE · Motorsteuerung gesperrt. LED-Test separat. Keine Sicherheitsüberwachung.'),
+      notice(motorTest ? 'MOTOR-TEST · Nur ohne Baby und beaufsichtigt. Keine Sicherheitsüberwachung.' : 'LIVE-DIAGNOSE · Testmodus in Info aktivieren.'),
+      if (!pollingEnabled) const Text('Ereignismodus: Anzeigen sind zuletzt empfangene Werte, keine Live-Garantie.'),
       ListTile(leading: const Icon(Icons.bluetooth), title: Text(profileName ?? 'Pure'), subtitle: Text(status), trailing: Text('${current('battery') ?? '—'} %')),
       if (motor.errorState == MotorErrorState.reported || faultReported)
         Card(color: Theme.of(context).colorScheme.errorContainer, child: ListTile(
@@ -324,18 +457,36 @@ class _PureHomeState extends State<PureHome> {
         Column(mainAxisSize: MainAxisSize.min, children: [Text(durationText('remaining'), style: Theme.of(context).textTheme.displayMedium), Text('von ${durationText('total')}'), Text(motor.label)]),
       ]))),
       ListTile(title: const Text('Schwingstärke'), trailing: Text(current('swing') ?? '—')),
-      ListTile(title: const Text('Ladeindikator (vermutet)'), trailing: Text(current('charging') == '1' ? '1 · Netz/Laden?' : current('charging') ?? '—')),
+      ListTile(title: const Text('Versorgung beim Einschalten'), trailing: Text(current('charging') == '1' ? 'Netz' : current('charging') == '0' ? 'Akku' : '—')),
       if (!motor.timerConsistent) notice('Timerwerte fehlen oder sind widersprüchlich.'),
-      const Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [OutlinedButton(onPressed: null, child: Text('Start')), OutlinedButton(onPressed: null, child: Text('Pause')), OutlinedButton(onPressed: null, child: Text('Stopp'))]),
-      Text(motor.startStatusClear && !faultReported ? 'Motorbefehle gesperrt: technische Sicherheitsprüfung und Schreibprotokoll noch nicht freigegeben.' : 'Start gesperrt: Aktivität oder Fehlerstatus nicht eindeutig freigegeben.'),
+      if (motorTest) ...[
+        Text('Neue Laufzeit: $targetMinutes min'),
+        Slider(value: targetMinutes.toDouble(), min: minMinutes.toDouble(), max: maxMinutes.toDouble(), divisions: maxMinutes-minMinutes, label: '$targetMinutes min', onChanged: motorSettingsReady ? (v) => setState(() => targetMinutes = v.round()) : null),
+        Text('Gewählte Schwingstärke: $targetSwing'),
+        Slider(value: targetSwing.toDouble(), min: minSwing.toDouble(), max: maxSwing.toDouble(), divisions: maxSwing-minSwing, label: '$targetSwing', onChanged: motorSettingsReady ? (v) => setState(() => targetSwing = v.round()) : null),
+        OutlinedButton(onPressed: motorSettingsReady ? () => runMotor('swing') : null, child: const Text('Stärke senden')),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          IconButton(onPressed: motorSettingsReady ? () => runMotor('minus') : null, icon: const Icon(Icons.remove)),
+          const Text('Restzeit ± 1 min'),
+          IconButton(onPressed: motorSettingsReady ? () => runMotor('plus') : null, icon: const Icon(Icons.add)),
+        ]),
+        Row(children: [
+          Expanded(child: OutlinedButton(onPressed: motorReady ? () => runMotor('stop') : null, child: const Text('Stopp'))),
+          const SizedBox(width: 8),
+          Expanded(child: FilledButton(onPressed: motorReady && motor.activity == MotorActivity.active ? () => runMotor('pause') : motorSettingsReady && motor.activity == MotorActivity.inactive ? () => runMotor(motorPaused ? 'resume' : 'start') : null, child: Text(motor.activity == MotorActivity.active ? 'Pause' : motorPaused ? 'Fortsetzen' : 'Start'))),
+        ]),
+        if (motorBusy) const LinearProgressIndicator(),
+        Text(motorStatus),
+      ] else FilledButton.tonal(onPressed: busy || reading || writingLight ? null : () => enableMotorTest(true), child: const Text('Motor-Testmodus aktivieren')),
+      if (motorUncertain) notice('Motorzustand nicht bestätigt. Physisch prüfen und Werte neu lesen.'),
       FilledButton.tonal(onPressed: reading ? null : refresh, child: const Text('Werte aktualisieren')),
-      OutlinedButton(onPressed: disconnect, child: const Text('Verbindung trennen')),
+      OutlinedButton(onPressed: motorBusy || writingLight || busy ? null : disconnect, child: const Text('Verbindung trennen')),
     ];
   }
   Future<void> copyProfile() async {
     final data = const JsonEncoder.withIndent('  ').convert({
       'schema': 4, 'source': 'Pure Diagnose v0.6', 'device_name': profileName,
-      'mode': 'GATT read + experimental lighting only', 'motor_events': motorEvents, 'services': profile, 'values': values, 'sampled': sampled.map((k,v) => MapEntry(k,v.toIso8601String())),
+      'mode': motorTest ? 'experimental motor test' : 'diagnosis and LED', 'polling': pollingEnabled, 'subscriptions': subscribed.toList(), 'motor_events': motorEvents, 'services': profile, 'values': values, 'sampled': sampled.map((k,v) => MapEntry(k,v.toIso8601String())),
     });
     await Clipboard.setData(ClipboardData(text: data));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Diagnose kopiert. In Chat einfügen.')));
@@ -435,7 +586,7 @@ class _PureHomeState extends State<PureHome> {
     Text(status),
     const SizedBox(height: 8),
     FilledButton.icon(onPressed: busy || (adapter != BluetoothAdapterState.on && adapter != BluetoothAdapterState.unknown) ? null : scan, icon: const Icon(Icons.bluetooth_searching), label: Text(scanning ? 'Suche stoppen' : 'Geräte suchen')),
-    if (activeDevice != null) OutlinedButton(onPressed: busy ? null : disconnect, child: const Text('Trennen')),
+    if (activeDevice != null) OutlinedButton(onPressed: busy || motorBusy || writingLight ? null : disconnect, child: const Text('Trennen')),
     if (busy || scanning) const LinearProgressIndicator(),
     for (final r in results) ListTile(
       leading: const Icon(Icons.bluetooth),
@@ -463,8 +614,11 @@ class _PureHomeState extends State<PureHome> {
     const Text('Lokaler Prototyp ohne Konto oder Server. Kein Herstellerprodukt. Kein Ersatz für die Originalsteuerung.'),
     const SizedBox(height: 12),
     const Text('5 individuelle Services, 10 Characteristics aus nRF Connect. Lesemapping beobachtet.'),
-    const Text('ASCII-Lesewerte, Timer in Sekunden, RGB und Helligkeit. Nur experimentelle LED-Schreibbefehle; Motorbefehle gesperrt.'),
+    SwitchListTile(title: const Text('Motor-Testmodus'), subtitle: const Text('Nur für beaufsichtigte Tests ohne Baby; nach Trennung erneut bestätigen.'), value: motorTest, onChanged: activeDevice == null || busy || motorBusy || reading || writingLight ? null : enableMotorTest),
+    SwitchListTile(title: const Text('Regelmäßiges Polling'), subtitle: const Text('Aus: automatische Meldungen und gezielte Leseabfragen.'), value: pollingEnabled, onChanged: busy || motorBusy ? null : (v) { setState(() => pollingEnabled = v); configurePoll(); }),
+    Text('Aktive Notify-Abonnements: ${subscribed.join(", ")}'),
+    const Text('ASCII-Lesewerte, Timer in Sekunden, RGB und Helligkeit. Experimentelle Motorbefehle nur im Testmodus.'),
     for (final field in fields.entries) ListTile(dense: true, title: Text(field.value.$3), subtitle: Text(field.value.$2), trailing: Text(current(field.key) ?? '—')),
-    const Text('Keine Motorbefehle, keine automatische Wiederverbindung, keine Firmware-Änderung. Vor realer Nutzung müssen Protokoll und Sicherheitsverhalten unabhängig geprüft werden.'),
+    const Text('Keine Fehlerquittierung, keine automatische Wiederverbindung, keine Firmware-Änderung. Vor realer Nutzung müssen Protokoll und Sicherheitsverhalten unabhängig geprüft werden.'),
   ];
 }
