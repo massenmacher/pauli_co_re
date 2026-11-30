@@ -99,7 +99,11 @@ class _PureHomeState extends State<PureHome> {
     final d = r.device;
     try {
       await FlutterBluePlus.stopScan();
-      await d.connect(timeout: const Duration(seconds: 15), mtu: null);
+      await d.connect(
+        license: License.nonprofit,
+        timeout: const Duration(seconds: 15),
+        mtu: null,
+      );
       if (!mounted) { await d.disconnect(); return; }
       activeDevice = d;
       await connectionSub?.cancel();
