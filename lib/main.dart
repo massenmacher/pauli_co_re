@@ -51,6 +51,11 @@ class _PureHomeState extends State<PureHome> {
   Map<String, DateTime> sampled = {};
   Timer? poll;
   bool reading = false;
+  bool writingLight = false;
+  bool lightDraft = false;
+  String lightStatus = '';
+  final notifySubs = <StreamSubscription<List<int>>>[];
+  bool get canWriteLight => activeDevice != null && !busy && !reading && !writingLight && current('running') == '0' && current('rgb') != null && current('brightness') != null;
   int generation = 0;
   bool get demoRunning => demoTimer?.isActive ?? false;
   String get clock => '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -144,6 +149,24 @@ class _PureHomeState extends State<PureHome> {
       }
       readable = found;
       await refresh();
+      for (final key in ['battery', 'charging', 'running', 'shutdown']) {
+        final c = found[key]!;
+        if (!c.properties.notify || !identical(activeDevice, d)) continue;
+        final epoch = generation;
+        final sub = c.onValueReceived.listen((bytes) {
+          if (!mounted || epoch != generation) return;
+          final value = decodeValue(key, bytes);
+          setState(() {
+            values[key] = value;
+            sampled[key] = DateTime.now();
+          });
+        });
+        notifySubs.add(sub);
+        try { await c.setNotifyValue(true); } catch (_) {
+          await sub.cancel();
+          notifySubs.remove(sub);
+        }
+      }
       if (mounted && identical(activeDevice, d)) {
         poll = Timer.periodic(const Duration(seconds: 5), (_) => refresh());
       }
@@ -158,6 +181,10 @@ class _PureHomeState extends State<PureHome> {
   }
   void invalidate() {
     generation++;
+    for (final sub in notifySubs) { unawaited(sub.cancel()); }
+    notifySubs.clear();
+    lightDraft = false;
+    lightStatus = '';
     poll?.cancel(); poll = null;
     readable = {}; values = {}; sampled = {};
   }
@@ -169,7 +196,7 @@ class _PureHomeState extends State<PureHome> {
     finally { if (mounted) setState(() {busy = false; status = 'Nicht verbunden; Motorzustand unbekannt.';}); }
   }
   Future<void> refresh() async {
-    if (reading || activeDevice == null || readable.isEmpty) return;
+    if (reading || writingLight || activeDevice == null || readable.isEmpty) return;
     reading = true;
     final epoch = generation;
     final next = <String, String?>{};
@@ -181,10 +208,52 @@ class _PureHomeState extends State<PureHome> {
         next[entry.key] = decodeValue(entry.key, bytes);
         times[entry.key] = DateTime.now();
       }
-      if (mounted && epoch == generation) setState(() {values = next; sampled = times; status = 'Lesemodus · aktualisiert';});
+      if (mounted && epoch == generation) setState(() {
+        // Preserve notifications arriving after the corresponding read.
+        for (final key in sampled.keys) {
+          if (times[key] != null && sampled[key]!.isAfter(times[key]!)) {
+            next[key] = values[key]; times[key] = sampled[key]!;
+          }
+        }
+        values = next; sampled = times; status = 'Diagnose · aktualisiert';
+        if (!lightDraft && next['rgb'] != null && next['brightness'] != null) {
+          final rgb = next['rgb']!.split(',').map(int.parse).toList();
+          demoHsv = HSVColor.fromColor(Color.fromARGB(255,rgb[0],rgb[1],rgb[2]));
+          brightness = double.parse(next['brightness']!);
+        }
+      });
     } catch (e) {
       if (mounted && epoch == generation) setState(() {values = {}; sampled = {}; status = 'Lesefehler; Motorzustand unbekannt: $e';});
     } finally { reading = false; }
+  }
+  Future<void> writeLight(String key, String payload) async {
+    if (!canWriteLight || !['rgb', 'brightness'].contains(key)) return;
+    final c = readable[key];
+    final run = readable['running'];
+    final bytes = ascii.encode(payload);
+    if (c == null || run == null || !c.properties.write || decodeValue(key, bytes) != payload) return;
+    final epoch = generation;
+    setState(() { writingLight = true; lightStatus = 'Übertrage …'; });
+    try {
+      final running = decodeValue('running', await run.read(timeout: 5));
+      if (!mounted || epoch != generation) return;
+      if (running != '0') throw StateError('Motor nicht als inaktiv gemeldet');
+      await c.write(bytes, withoutResponse: false, timeout: 5);
+      if (!mounted || epoch != generation) return;
+      final actual = decodeValue(key, await c.read(timeout: 5));
+      if (!mounted || epoch != generation) return;
+      setState(() {
+        values[key] = actual; sampled[key] = DateTime.now();
+        lightStatus = actual == payload ? 'Rücklesen bestätigt: $actual' : 'Abweichung: ${actual ?? "unbekannt"}';
+      });
+    } catch (e) {
+      if (mounted && epoch == generation) setState(() {
+        values.remove(key); sampled.remove(key);
+        lightStatus = 'Schreibstatus unbekannt: $e. Kein automatischer Wiederholungsversuch.';
+      });
+    } finally {
+      if (mounted) setState(() => writingLight = false);
+    }
   }
   String? current(String key) {
     final time = sampled[key];
@@ -201,7 +270,7 @@ class _PureHomeState extends State<PureHome> {
     final total = int.tryParse(current('total') ?? '');
     final fraction = remaining != null && total != null && total > 0 && remaining <= total ? remaining / total : 0.0;
     return [
-      notice('LIVE-DIAGNOSE · Nur Lesen. Kein Start, Stopp oder Einstellen über diese App. Keine Sicherheitsüberwachung.'),
+      notice('LIVE-DIAGNOSE · Motorsteuerung gesperrt. LED-Test separat. Keine Sicherheitsüberwachung.'),
       ListTile(leading: const Icon(Icons.bluetooth), title: Text(profileName ?? 'Pure'), subtitle: Text(status), trailing: Text('${current('battery') ?? '—'} %')),
       Center(child: SizedBox(width: 230, height: 230, child: Stack(alignment: Alignment.center, children: [
         SizedBox.expand(child: CircularProgressIndicator(value: fraction, strokeWidth: 12, backgroundColor: Colors.grey.shade200, color: const Color(0xffed809b))),
@@ -216,8 +285,8 @@ class _PureHomeState extends State<PureHome> {
   }
   Future<void> copyProfile() async {
     final data = const JsonEncoder.withIndent('  ').convert({
-      'schema': 2, 'source': 'Pure Diagnose v0.4', 'device_name': profileName,
-      'mode': 'GATT read only', 'services': profile, 'values': values, 'sampled': sampled.map((k,v) => MapEntry(k,v.toIso8601String())),
+      'schema': 2, 'source': 'Pure Diagnose v0.5', 'device_name': profileName,
+      'mode': 'GATT read + experimental lighting only', 'services': profile, 'values': values, 'sampled': sampled.map((k,v) => MapEntry(k,v.toIso8601String())),
     });
     await Clipboard.setData(ClipboardData(text: data));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Diagnose kopiert. In Chat einfügen.')));
@@ -245,7 +314,7 @@ class _PureHomeState extends State<PureHome> {
   Widget notice(String text) => Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(text)));
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Pure Wiegensteuerung'), actions: const [Padding(padding: EdgeInsets.all(16), child: Text('v0.4'))]),
+    appBar: AppBar(title: const Text('Pure Wiegensteuerung'), actions: const [Padding(padding: EdgeInsets.all(16), child: Text('v0.5'))]),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: tab == 0 ? (activeDevice != null ? liveWidgets() : demoWidgets()) : tab == 1 ? colorWidgets() : tab == 2 ? deviceWidgets() : infoWidgets())),
     bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i), destinations: const [
       NavigationDestination(icon: Icon(Icons.child_care), label: 'Wiege'),
@@ -283,19 +352,24 @@ class _PureHomeState extends State<PureHome> {
     final channels = liveRgb?.split(',').map(int.parse).toList();
     return [
       if (activeDevice != null) ...[
-        notice('Motorwerte (nur lesend): RGB ${liveRgb ?? '—'} · Helligkeit ${current('brightness') ?? '—'} %'),
+        notice('Motorwerte (Rücklesen): RGB ${liveRgb ?? '—'} · Helligkeit ${current('brightness') ?? '—'} %'),
         if (channels != null) Container(height: 60, color: Color.fromARGB(255, channels[0], channels[1], channels[2])),
         const Divider(),
       ],
-      notice('DEMO – Farbauswahl und Helligkeit werden nicht an den Motor übertragen.'),
-      PureColorPicker(value: demoHsv, onChanged: (v) => setState(() => demoHsv = v)),
-      Row(children: [const Icon(Icons.wb_sunny_outlined), Expanded(child: Slider(value: brightness, min: 0, max: 100, divisions: 100, onChanged: (v) => setState(() => brightness = v))), Text('$p %')]),
+      notice(activeDevice == null ? 'DEMO – keine Übertragung.' : 'LED-Test ausschließlich an leerer Wiege. Auswahl lokal; Übertragung nur über die jeweiligen Senden-Tasten.'),
+      PureColorPicker(value: demoHsv, onChanged: (v) => setState(() { demoHsv = v; lightDraft = true; })),
+      Row(children: [const Icon(Icons.wb_sunny_outlined), Expanded(child: Slider(value: brightness, min: 0, max: 100, divisions: 100, onChanged: writingLight ? null : (v) => setState(() { brightness = v; lightDraft = true; }))), Text('$p %')]),
       Container(height: 56, decoration: BoxDecoration(color: preview, borderRadius: BorderRadius.circular(12), border: Border.all(color: Theme.of(context).colorScheme.outline))),
       const SizedBox(height: 12),
       Text('RGB-Demowert: ${c.red},${c.green},${c.blue}'),
       Text('Helligkeit als Prozentwert: $p'),
       const Text('Messungen stützen ASCII-Prozentwerte.'),
-      const Text('Leseformat beobachtet; Schreibformat nicht freigegeben. Keine Bluetooth-Schreibbefehle.'),
+      if (activeDevice != null) ...[
+        FilledButton(onPressed: canWriteLight ? () => writeLight('rgb', '${c.red},${c.green},${c.blue}') : null, child: const Text('Farbe senden')),
+        FilledButton(onPressed: canWriteLight ? () => writeLight('brightness', '$p') : null, child: const Text('Helligkeit senden')),
+        OutlinedButton(onPressed: writingLight ? null : () { setState(() => lightDraft = false); refresh(); }, child: const Text('Motorwerte übernehmen')),
+        Text(lightStatus),
+      ],
     ];
   }
   List<Widget> deviceWidgets() => [
@@ -332,7 +406,7 @@ class _PureHomeState extends State<PureHome> {
     const Text('Lokaler Prototyp ohne Konto oder Server. Kein Herstellerprodukt. Kein Ersatz für die Originalsteuerung.'),
     const SizedBox(height: 12),
     const Text('5 individuelle Services, 10 Characteristics aus nRF Connect. Lesemapping beobachtet.'),
-    const Text('ASCII-Lesewerte, Timer in Sekunden, RGB und Helligkeit. Keine Schreibbefehle freigegeben.'),
+    const Text('ASCII-Lesewerte, Timer in Sekunden, RGB und Helligkeit. Nur experimentelle LED-Schreibbefehle; Motorbefehle gesperrt.'),
     for (final field in fields.entries) ListTile(dense: true, title: Text(field.value.$3), subtitle: Text(field.value.$2), trailing: Text(current(field.key) ?? '—')),
     const Text('Keine Motorbefehle, keine automatische Wiederverbindung, keine Firmware-Änderung. Vor realer Nutzung müssen Protokoll und Sicherheitsverhalten unabhängig geprüft werden.'),
   ];
