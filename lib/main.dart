@@ -297,6 +297,7 @@ class _PureHomeState extends State<PureHome> {
     countdown.invalidate(); expiryChecked = false; displayTotal = null;
     motorTest = false; motorPaused = false; motorUncertain = true; motorStatus = '';
     lightDraft = false;
+    writingLight = false;
     lightStatus = '';
     poll?.cancel(); poll = null;
     readable = {}; values = {}; sampled = {};
@@ -345,44 +346,69 @@ class _PureHomeState extends State<PureHome> {
       if (mounted && epoch == generation) setState(() {values = {}; sampled = {}; countdown.invalidate(); motorUncertain = true; status = 'Lesefehler; Motorzustand unbekannt: $e';});
     } finally { if (mounted) setState(() => reading = false); else reading = false; }
   }
-  Future<void> writeLight(String key, String payload) async {
-    if (!canWriteLight || !['rgb', 'brightness'].contains(key)) return;
-    final c = readable[key];
+  Future<void> writeLight(String rgb, String brightnessValue) async {
+    if (!canWriteLight) return;
+    final payloads = {'rgb': rgb, 'brightness': brightnessValue};
+    // Validate both writes before changing either characteristic.
+    for (final entry in payloads.entries) {
+      final key = entry.key;
+      final c = readable[key];
+      if (!['rgb', 'brightness'].contains(key) || c == null || !c.properties.write ||
+          decodeValue(key, ascii.encode(entry.value)) != entry.value) return;
+    }
     final run = readable['running'];
-    final bytes = ascii.encode(payload);
-    if (c == null || run == null || !c.properties.write || decodeValue(key, bytes) != payload) return;
+    final error = readable['errorState'];
+    if (run == null || error == null) return;
     final epoch = generation;
+    String? pendingKey;
+    int confirmed = 0;
     setState(() { writingLight = true; lightStatus = 'Übertrage …'; });
     try {
-      final error = readable['errorState'];
-      if (error == null) throw StateError('Fehlerstatus unbekannt');
-      final fault = decodeValue('errorState', await error.read(timeout: 5));
-      if (!mounted || epoch != generation) return;
-      setState(() {
-        if (fault != null) faultReported = fault == '1';
-        values['errorState'] = fault; sampled['errorState'] = DateTime.now();
-      });
-      if (fault != '0') throw StateError('Fehler gemeldet oder unbekannt');
-      final running = decodeValue('running', await run.read(timeout: 5));
-      if (!mounted || epoch != generation) return;
-      if (running != '0' || current('errorState') != '0') throw StateError('Motor nicht als inaktiv und fehlerfrei gemeldet');
-      await c.write(bytes, withoutResponse: false, timeout: 5);
-      if (!mounted || epoch != generation) return;
-      final actual = decodeValue(key, await c.read(timeout: 5));
-      if (!mounted || epoch != generation) return;
-      setState(() {
-        values[key] = actual; sampled[key] = DateTime.now();
-        lightStatus = actual == payload ? 'Rücklesen bestätigt: $actual' : 'Abweichung: ${actual ?? "unbekannt"}';
+      for (final entry in payloads.entries) {
+        if (!mounted || epoch != generation) return;
+        final key = entry.key;
+        final payload = entry.value;
+        final c = readable[key]!;
+        final bytes = ascii.encode(payload);
+        // Recheck the device before EACH write, holding the same operation lock.
+        final fault = decodeValue('errorState', await error.read(timeout: 5));
+        if (!mounted || epoch != generation) return;
+        setState(() {
+          if (fault != null) faultReported = fault == '1';
+          values['errorState'] = fault; sampled['errorState'] = DateTime.now();
+        });
+        if (fault != '0' || faultReported) throw StateError('Fehler gemeldet oder unbekannt');
+        final running = decodeValue('running', await run.read(timeout: 5));
+        if (!mounted || epoch != generation) return;
+        setState(() { values['running'] = running; sampled['running'] = DateTime.now(); });
+        if (running != '0' || current('errorState') != '0' || faultReported) throw StateError('Motor nicht als inaktiv und fehlerfrei gemeldet');
+        pendingKey = key;
+        await c.write(bytes, withoutResponse: false, timeout: 5);
+        if (!mounted || epoch != generation) return;
+        final actual = decodeValue(key, await c.read(timeout: 5));
+        if (!mounted || epoch != generation) return;
+        setState(() { values[key] = actual; sampled[key] = DateTime.now(); });
+        pendingKey = null;
+        if (actual != payload) throw StateError('Rückleseabweichung bei $key');
+        confirmed++;
+      }
+      if (mounted && epoch == generation) setState(() {
+        lightDraft = false;
+        lightStatus = 'Farbe und Helligkeit übernommen';
       });
     } catch (e) {
       if (mounted && epoch == generation) setState(() {
-        values.remove(key); sampled.remove(key);
-        lightStatus = 'Schreibstatus unbekannt: $e. Kein automatischer Wiederholungsversuch.';
+        if (pendingKey != null) { values.remove(pendingKey); sampled.remove(pendingKey); }
+        lightStatus = confirmed == 1
+            ? 'Teilweise übernommen: Farbe bestätigt, Helligkeit nicht bestätigt. Bitte Motorwerte prüfen.'
+            : 'Lichtänderung nicht vollständig bestätigt. Bitte Motorwerte prüfen.';
+        if (developerMode) lightStatus += ' $e';
       });
     } finally {
-      if (mounted) setState(() => writingLight = false);
+      if (mounted && epoch == generation) setState(() => writingLight = false);
     }
   }
+
   void requireSession(int epoch) {
     if (!mounted || epoch != generation || activeDevice == null || !motorTest) {
       throw StateError('Testverbindung nicht mehr verfügbar');
@@ -648,7 +674,7 @@ class _PureHomeState extends State<PureHome> {
         FilledButton(onPressed: () => setState(() => tab = 2), child: const Text('Gerät verbinden')),
       ] else ...[
       if (activeDevice == null) notice('DEMO – keine Übertragung.'),
-      if (activeDevice != null && !canWriteLight) const Text('Lichtänderungen nur bei inaktiv gemeldetem Motor ohne Fehler.'),
+      if (activeDevice != null && !canWriteLight && !writingLight) const Text('Lichtänderungen nur bei inaktiv gemeldetem Motor ohne Fehler und bekannten Lichtwerten.'),
       if (developerMode && activeDevice != null) Text('RGB ${liveRgb ?? "—"} · Helligkeit ${current("brightness") ?? "—"} %'),
       Text('Lichtfarbe', style: Theme.of(context).textTheme.titleLarge),
       if (activeDevice == null || canWriteLight) PureColorPicker(value: demoHsv, onChanged: (v) => setState(() { demoHsv = v; lightDraft = true; })),
@@ -656,12 +682,13 @@ class _PureHomeState extends State<PureHome> {
       Container(height: 56, decoration: BoxDecoration(color: preview, borderRadius: BorderRadius.circular(12), border: Border.all(color: Theme.of(context).colorScheme.outline))),
       const SizedBox(height: 12),
       if (developerMode) Text('RGB-Auswahl: ${c.red},${c.green},${c.blue}'),
-      if (activeDevice != null && canWriteLight) ...[
-        FilledButton(onPressed: canWriteLight ? () => writeLight('rgb', '${c.red},${c.green},${c.blue}') : null, child: const Text('Farbe senden')),
-        FilledButton(onPressed: canWriteLight ? () => writeLight('brightness', '$p') : null, child: const Text('Helligkeit senden')),
-        OutlinedButton(onPressed: writingLight ? null : () { setState(() => lightDraft = false); refresh(); }, child: const Text('Motorwerte übernehmen')),
+      if (activeDevice != null) ...[
+        FilledButton(onPressed: canWriteLight ? () => writeLight('${c.red},${c.green},${c.blue}', '$p') : null, child: const Text('Licht übernehmen')),
+        if (writingLight) const LinearProgressIndicator(),
+        if (!writingLight && lightStatus.isNotEmpty) Text(lightStatus),
+        if (developerMode || !canWriteLight || lightStatus.startsWith('Teilweise') || lightStatus.startsWith('Lichtänderung'))
+          OutlinedButton(onPressed: writingLight || reading || busy || motorBusy ? null : () { setState(() => lightDraft = false); refresh(); }, child: const Text('Motorwerte übernehmen')),
       ],
-      if (activeDevice != null && (developerMode || lightStatus.startsWith('Schreibstatus') || lightStatus.startsWith('Abweichung'))) Text(lightStatus),
       ],
     ];
   }
