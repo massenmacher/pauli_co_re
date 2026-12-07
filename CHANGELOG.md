@@ -2,6 +2,13 @@
 
 Änderungen in absteigender Versionsreihenfolge. Die älteren Abschnitte beschreiben den jeweiligen historischen Stand.
 
+## 0.7.0 (Entwicklung)
+
+- Drei Tabs: Wiege, Licht, Einstellungen. Technische Diagnose, Rohwerte, GATT-UUIDs, JSON-Export, Polling und Demo im Entwicklermodus.
+- Timer-Ring und kompakte Plus-/Minus-Bedienelemente in wiederverwendbare Widgets ausgelagert. Keine Laufzeit- oder Stärke-Slider mehr in der Live-Wiegenansicht. Vor Start lokale Sollwerte, während einer Sitzung bestätigte Gerätewerte und gezielte Änderungen.
+- Licht-Bedienelemente ausgeblendet, wenn Änderungen nicht möglich sind. Fehlermeldungen bleiben sichtbar. Testmodus kann bei aktiver, pausierter oder unklarer Motoraktivität nicht deaktiviert werden.
+- Nutzer meldete UI-Probleme beim ersten v0.7-Test; überarbeiteter Stand noch nicht kompiliert oder hardwaregetestet. Keine Änderung der Motor-Schreibsequenzen und keine Sicherheitsfreigabe.
+
 ## 0.6.1
 Lokale Countdown-Schätzung mit monotoner Uhr, Rücksetzen der Anzeige nach bestätigtem Stopp, kompakte laufende Bedienung und Stärke ±1. Issues #2–#5. Hardwaretest von v0.6 durch Nutzer erfolgreich (Start, Steuerung, Pause, Zeitverlängerung); neue Änderungen noch nicht kompiliert oder am Gerät geprüft. Keine Sicherheitsfreigabe.
 
