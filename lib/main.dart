@@ -53,6 +53,7 @@ class _PureHomeState extends State<PureHome> {
   String status = 'Nicht verbunden';
   BluetoothAdapterState adapter = BluetoothAdapterState.unknown;
   List<ScanResult> results = [];
+  String deviceSort = 'pure';
   BluetoothDevice? activeDevice;
   List<Map<String, dynamic>> profile = [];
   String? profileName;
@@ -136,7 +137,7 @@ class _PureHomeState extends State<PureHome> {
       if (mounted) setState(() => adapter = value);
     }, onError: (Object e) => message('Bluetooth: $e'));
     scanSub = FlutterBluePlus.scanResults.listen((value) {
-      if (mounted) setState(() => results = [...value]..sort((a,b) => score(b).compareTo(score(a))));
+      if (mounted) setState(() => results = [...value]);
     }, onError: (Object e) => message('Suche: $e'));
     scanningSub = FlutterBluePlus.isScanning.listen((value) {
       if (mounted) setState(() => scanning = value);
@@ -144,11 +145,35 @@ class _PureHomeState extends State<PureHome> {
   }
 
   String nameOf(ScanResult r) => r.advertisementData.advName.isNotEmpty ? r.advertisementData.advName : r.device.platformName;
-  int score(ScanResult r) {
+  bool isPureCandidate(ScanResult r) {
     final name = nameOf(r).toLowerCase();
-    final match = r.advertisementData.serviceUuids.any((id) => isCandidate(id.toString()));
-    return (name.contains('pauli') || name.contains('pure') ? 10000 : 0) + (match ? 5000 : 0) + r.rssi;
+    return name.contains('pauli') || name.contains('pure') ||
+        r.advertisementData.serviceUuids.any((id) => isCandidate(id.toString()));
   }
+
+  List<ScanResult> get sortedDevices {
+    final sorted = [...results];
+    int byName(ScanResult a, ScanResult b) {
+      final an = nameOf(a).trim().toLowerCase();
+      final bn = nameOf(b).trim().toLowerCase();
+      if (an.isEmpty != bn.isEmpty) return an.isEmpty ? 1 : -1;
+      final order = an.compareTo(bn);
+      return order != 0 ? order : a.device.remoteId.toString().compareTo(b.device.remoteId.toString());
+    }
+    sorted.sort((a, b) {
+      if (deviceSort == 'name') return byName(a, b);
+      if (deviceSort == 'pure') {
+        final ap = isPureCandidate(a);
+        final bp = isPureCandidate(b);
+        if (ap != bp) return ap ? -1 : 1;
+        if (!ap) return byName(a, b);
+      }
+      final signal = b.rssi.compareTo(a.rssi);
+      return signal != 0 ? signal : byName(a, b);
+    });
+    return sorted;
+  }
+
   void message(String text) {
     if (mounted) setState(() => status = text);
   }
@@ -164,9 +189,9 @@ class _PureHomeState extends State<PureHome> {
   Future<void> inspect(ScanResult r) async {
     if (busy || reading || activeDevice != null) return;
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Diagnoseverbindung'),
-      content: const Text('Nur mit leerer Wiege und unter Aufsicht. Original-App vorher schließen bzw. Verbindung trennen. Ist dies euer Pure-Motor? Es werden keine Motorbefehle gesendet.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Abbrechen')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Bestätigen'))],
+      title: const Text('Gerät verbinden'),
+      content: Text('Mit ${nameOf(r).isEmpty ? "diesem Bluetooth-Gerät" : nameOf(r)} verbinden? Bitte die Original-App vorher trennen.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Abbrechen')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Verbinden'))],
     ));
     if (!mounted || confirmed != true || busy || reading || activeDevice != null) return;
     setState(() {busy = true; profile = []; profileName = null; status = 'Verbinde …';});
@@ -259,7 +284,7 @@ class _PureHomeState extends State<PureHome> {
       try { await d.disconnect(); } catch (_) {}
       invalidate();
       if (mounted) setState(() => activeDevice = null);
-      message('Diagnose fehlgeschlagen: $e');
+      message(developerMode ? 'Verbindung fehlgeschlagen: $e' : 'Verbindung fehlgeschlagen. Bitte erneut versuchen.');
     } finally {
       if (mounted) setState(() {busy = false;});
     }
@@ -647,10 +672,24 @@ class _PureHomeState extends State<PureHome> {
     FilledButton.icon(onPressed: busy || (adapter != BluetoothAdapterState.on && adapter != BluetoothAdapterState.unknown) ? null : scan, icon: const Icon(Icons.bluetooth_searching), label: Text(scanning ? 'Suche stoppen' : 'Geräte suchen')),
     if (activeDevice != null) OutlinedButton(onPressed: busy || motorBusy || writingLight ? null : disconnect, child: const Text('Trennen')),
     if (busy || scanning) const LinearProgressIndicator(),
-    for (final r in results) ListTile(
-      leading: const Icon(Icons.bluetooth),
+    if (activeDevice == null && results.isNotEmpty) ...[
+      const SizedBox(height: 8),
+      Row(children: [
+        const Icon(Icons.sort),
+        const SizedBox(width: 8),
+        const Text('Sortieren nach'),
+        const SizedBox(width: 12),
+        Expanded(child: DropdownButton<String>(isExpanded: true, value: deviceSort, items: const [
+          DropdownMenuItem(value: 'pure', child: Text('Pure zuerst')),
+          DropdownMenuItem(value: 'name', child: Text('Name (A–Z)')),
+          DropdownMenuItem(value: 'signal', child: Text('Signalstärke')),
+        ], onChanged: (v) { if (v != null) setState(() => deviceSort = v); })),
+      ]),
+    ],
+    for (final r in activeDevice == null ? sortedDevices : <ScanResult>[]) ListTile(
+      leading: Icon(isPureCandidate(r) ? Icons.child_care : Icons.bluetooth, color: isPureCandidate(r) ? Theme.of(context).colorScheme.primary : null),
       title: Text(nameOf(r).isEmpty ? 'Unbenanntes Gerät' : nameOf(r)),
-      subtitle: developerMode ? Text('${r.rssi} dBm') : null,
+      subtitle: developerMode ? Text('${r.rssi} dBm') : isPureCandidate(r) ? const Text('Mögliches Pure-Gerät') : null,
       trailing: const Icon(Icons.chevron_right),
       onTap: busy || activeDevice != null ? null : () => inspect(r),
     ),
