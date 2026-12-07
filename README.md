@@ -1,10 +1,16 @@
 # P&C Steuerung
 
-Flutter-App zur lokalen Diagnose und Bedienung eines Pauli-&-CO-pure-Federwiegenmotors über Bluetooth Low Energy (BLE). Das Projekt ist ein unabhängiges Forschungs- und Entwicklungsprojekt für Android und iOS.
+Inoffizielle Flutter-App zur lokalen Diagnose und Bedienung eines Pauli-&-CO-pure-Federwiegenmotors über Bluetooth Low Energy (BLE). Das unabhängige Forschungs- und Entwicklungsprojekt ist für Android und iOS vorgesehen.
 
-> **Sicherheit:** Die App ist nicht vom Hersteller freigegeben und wurde nicht als Produktsicherheitslösung geprüft. Nur an einer leeren Wiege, unter Aufsicht und mit erreichbarem physischem Ausschalter testen. **Nicht mit einem Baby verwenden.**
->
-> Die Nutzung erfolgt auf eigene Gefahr. Eine Haftung für Schäden durch Nutzung, Fehlbedienung oder Funktionsstörungen ist ausgeschlossen, soweit dies nach deutschem Recht zulässig ist. Unberührt bleiben insbesondere zwingende gesetzliche Haftungsfälle, etwa bei Vorsatz, grober Fahrlässigkeit, Schäden an Leben, Körper oder Gesundheit sowie nach dem Produkthaftungsgesetz.
+## Sicherheit und Haftung
+
+Die App ist nicht vom Motorhersteller freigegeben. Sie ist ein experimentelles Projekt und keine geprüfte Sicherheits- oder Überwachungslösung. **Nicht mit einem Baby verwenden.** Tests ausschließlich an einer leeren Wiege, unter Aufsicht und mit erreichbarem physischem Ausschalter durchführen. Befehle und die Reaktion des Motors während des Tests direkt am Gerät beobachten.
+
+> Die Nutzung erfolgt auf eigene Gefahr. Der Quellcode wird „wie besehen“ bereitgestellt; es wird keine Gewähr für Fehlerfreiheit oder Eignung für einen bestimmten Zweck übernommen. Eine Haftung für Schäden aus Nutzung, Fehlbedienung oder Funktionsstörungen ist – soweit gesetzlich zulässig – ausgeschlossen. Zwingende gesetzliche Haftung, insbesondere bei Vorsatz, grober Fahrlässigkeit, Schäden an Leben, Körper oder Gesundheit sowie nach dem Produkthaftungsgesetz, bleibt unberührt.
+
+## Markenhinweis
+
+„Pauli & CO“ und „pure“ werden ausschließlich zur Beschreibung des getesteten Geräts und der Kompatibilität verwendet. Dieses Projekt ist unabhängig und steht in keiner Verbindung zum Hersteller; es wird von diesem weder unterstützt noch autorisiert. Marken- und Produktrechte verbleiben bei den jeweiligen Rechteinhabern.
 
 ## Entwicklungsstand
 
@@ -13,6 +19,10 @@ Der aktuelle Quellstand `0.7.0+8` wurde am Gerät getestet. Die App steuert den 
 Änderungen und bekannte Einschränkungen stehen im [Changelog](CHANGELOG.md). Technische Beobachtungen und deren Beleglage sind in der [Protokolldokumentation](docs/REVERSE_ENGINEERING.md) festgehalten. Der [Projektstatus](PROJECT_STATUS.md) und die [Roadmap](docs/ROADMAP.md) richten sich an Mitwirkende.
 
 Weitere Hinweise zur Datenverarbeitung und zum rechtlichen Rahmen stehen in [Daten und Recht](docs/DATENSCHUTZ_UND_RECHT.md).
+
+## Kompatibilität
+
+Am Gerät getestet wurde der Federwiegenmotor **Pauli & CO pure**, Hardware-Revision **1.7**, Firmware **2.1**. Die App unterstützt die dabei getestete Motorsteuerung und die regulären Lichtfunktionen. Andere Hardware- oder Firmwareversionen sowie andere Modelle sind nicht verifiziert; ihre Kompatibilität kann daher nicht zugesichert werden.
 
 ## Voraussetzungen
 
