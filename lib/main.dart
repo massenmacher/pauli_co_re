@@ -637,7 +637,8 @@ class _PureHomeState extends State<PureHome> {
   List<Widget> colorWidgets() {
     final c = demoHsv.toColor();
     final p = brightness.round();
-    final preview = Color.fromARGB(255, (c.red * p / 100).round(), (c.green * p / 100).round(), (c.blue * p / 100).round());
+    // Preview shows the selected HSV color independently of LED brightness.
+    final preview = c;
     final liveRgb = current('rgb');
 
     return [
