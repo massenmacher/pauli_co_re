@@ -8,6 +8,7 @@ import 'motor_state.dart';
 import 'motor_commands.dart';
 import 'countdown.dart';
 import 'color_picker.dart';
+import 'widgets/cradle_controls.dart';
 
 void main() => runApp(const PureApp());
 
@@ -90,7 +91,10 @@ class _PureHomeState extends State<PureHome> {
     if (pollingEnabled && activeDevice != null) poll = Timer.periodic(const Duration(seconds: 5), (_) => refresh());
   }
   Future<void> enableMotorTest(bool enable) async {
-    if (!enable) { setState(() { motorTest = false; motorPaused = false; }); return; }
+    if (!enable) {
+      if (current('running') != '0' || motorBusy || motorPaused || motorUncertain) return;
+      setState(() { motorTest = false; motorPaused = false; }); return;
+    }
     final epoch = generation;
     final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: const Text('Motor-Testmodus'),
@@ -473,58 +477,62 @@ class _PureHomeState extends State<PureHome> {
   }
   List<Widget> liveWidgets() {
     final motor = MotorSnapshot.fromValues(current);
-    final shown = motorUncertain || faultReported || motor.errorState != MotorErrorState.clear ? null : countdown.stopped && motor.activity == MotorActivity.inactive ? targetMinutes * 60 : countdown.remaining;
-    final total = countdown.stopped ? targetMinutes * 60 : displayTotal ?? motor.total;
+    final known = !motorUncertain && !faultReported && motor.errorState == MotorErrorState.clear && motor.activity != MotorActivity.unknown;
+    final idle = known && motor.activity == MotorActivity.inactive && !motorPaused && !motorBusy;
+    final active = motor.activity == MotorActivity.active;
+    final session = active || motorPaused;
+    final shown = !known ? null : idle ? targetMinutes * 60 : countdown.remaining;
+    final total = idle ? targetMinutes * 60 : displayTotal ?? motor.total;
     final fraction = shown != null && total != null && total > 0 ? (shown / total).clamp(0.0,1.0).toDouble() : 0.0;
+    final canAdjust = motorSettingsReady && known;
     final error = Theme.of(context).colorScheme.error;
     return [
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.bluetooth_connected),
+        title: Text(profileName ?? 'Pure'),
+        subtitle: Text(current('charging') == '1' ? 'Netzversorgung beim Einschalten' : current('charging') == '0' ? 'Akkubetrieb beim Einschalten' : 'Versorgung unbekannt'),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.battery_std), Text('${current('battery') ?? '—'} %')])),
       const Text('Experimenteller Betrieb · nur ohne Baby und unter Aufsicht', textAlign: TextAlign.center),
-      if (developerMode && !pollingEnabled) const Text('Ereignismodus: zuletzt empfangene Werte.'),
-      ListTile(leading: const Icon(Icons.bluetooth), title: Text(profileName ?? 'Pure'), subtitle: Text(current('charging') == '1' ? 'Netzversorgung beim Einschalten' : current('charging') == '0' ? 'Akkubetrieb beim Einschalten' : 'Versorgung unbekannt'), trailing: Text('${current('battery') ?? '—'} %')),
       if (motor.errorState == MotorErrorState.reported || faultReported)
         Card(color: Theme.of(context).colorScheme.errorContainer, child: ListTile(
           leading: Icon(Icons.error_outline, color: error),
           title: const Text('Ein Fehler ist aufgetreten'),
-          subtitle: Text(motor.errorState == MotorErrorState.reported ? 'Motor meldet einen Fehler. Federwiege überprüfen und Hinweise der Original-Bedienungsanleitung beachten. Kein automatischer Neustart.' : 'Zuletzt wurde ein Fehler gemeldet. Aktueller Fehlerstatus nicht bestätigt.'),
+          subtitle: Text(motor.errorState == MotorErrorState.reported ? 'Motor überprüfen und Hinweise der Original-Bedienungsanleitung beachten. Kein automatischer Neustart.' : 'Zuletzt wurde ein Fehler gemeldet. Aktueller Status nicht bestätigt.'),
         ))
-      else if (motor.errorState == MotorErrorState.unknown)
-        notice('Fehlerstatus unbekannt. Motorbefehle gesperrt.')
-      else if (developerMode)
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('Kein Fehler gemeldet')),
-      Center(child: SizedBox(width: 230, height: 230, child: Stack(alignment: Alignment.center, children: [
-        SizedBox.expand(child: CircularProgressIndicator(value: fraction, strokeWidth: 12, backgroundColor: Colors.grey.shade200, color: const Color(0xffed809b))),
-        Column(mainAxisSize: MainAxisSize.min, children: [Text(shown == null ? '—' : formatDuration(shown), style: Theme.of(context).textTheme.displayMedium), Text(countdown.stopped ? 'Gewählte Laufzeit' : countdown.running ? 'Restlaufzeit (geschätzt)' : 'Restlaufzeit'), Text(motor.label)]),
-      ]))),
-      if (!motorTest) ListTile(title: const Text('Schwingstärke'), trailing: Text(current('swing') ?? '—')),
-      if (shown == null && !faultReported) notice('Restlaufzeit nicht bestätigt.'),
+      else if (!known && !busy)
+        notice('Motor- oder Fehlerstatus nicht eindeutig bestätigt. Physisch prüfen und Werte neu lesen.'),
+      const SizedBox(height: 16),
+      TimerRing(fraction: fraction, time: shown == null ? '—' : formatDuration(shown),
+        label: idle ? 'Gewählte Laufzeit' : countdown.running ? 'Restlaufzeit (geschätzt)' : 'Restlaufzeit',
+        stateLabel: motorBusy ? 'Übertrage …' : active ? 'Aktiv gemeldet' : !known ? 'Zustand unbekannt' : motorPaused ? 'Pausiert' : 'Inaktiv gemeldet'),
+      const SizedBox(height: 20),
       if (motorTest) ...[
-        if (motor.activity == MotorActivity.inactive && !motorPaused) ...[
-        Text('Neue Laufzeit: $targetMinutes min'),
-        Slider(value: targetMinutes.toDouble(), min: minMinutes.toDouble(), max: maxMinutes.toDouble(), divisions: maxMinutes-minMinutes, label: '$targetMinutes min', onChanged: motorSettingsReady ? (v) => setState(() => targetMinutes = v.round()) : null),
-        Text('Gewählte Schwingstärke: $targetSwing'),
-        Slider(value: targetSwing.toDouble(), min: minSwing.toDouble(), max: maxSwing.toDouble(), divisions: maxSwing-minSwing, label: '$targetSwing', onChanged: motorSettingsReady ? (v) => setState(() => targetSwing = v.round()) : null),
-        OutlinedButton(onPressed: motorSettingsReady ? () => runMotor('swing') : null, child: const Text('Stärke senden')),
+        if (idle) ...[
+          ValueStepper(key: const Key('setup-time'), label: 'Laufzeit', value: '$targetMinutes min', decrementLabel: 'Laufzeit um eine Minute reduzieren', incrementLabel: 'Laufzeit um eine Minute erhöhen',
+            onDecrease: canAdjust && targetMinutes > minMinutes ? () => setState(() => targetMinutes--) : null,
+            onIncrease: canAdjust && targetMinutes < maxMinutes ? () => setState(() => targetMinutes++) : null),
+          ValueStepper(key: const Key('setup-swing'), label: 'Schwingstärke', value: '$targetSwing', decrementLabel: 'Startstärke reduzieren', incrementLabel: 'Startstärke erhöhen',
+            onDecrease: canAdjust && targetSwing > minSwing ? () => setState(() => targetSwing--) : null,
+            onIncrease: canAdjust && targetSwing < maxSwing ? () => setState(() => targetSwing++) : null),
+        ] else if (session) ...[
+          ValueStepper(key: const Key('session-time'), label: 'Restlaufzeit', value: '± 1 min', decrementLabel: 'Restzeit um eine Minute reduzieren', incrementLabel: 'Restzeit um eine Minute erhöhen',
+            onDecrease: canAdjust && shown != null && shown >= 120 ? () => runMotor('minus') : null,
+            onIncrease: canAdjust && shown != null && shown <= maxMinutes * 60 - 60 ? () => runMotor('plus') : null),
+          ValueStepper(key: const Key('session-swing'), label: 'Schwingstärke', value: '${motor.swing ?? "—"}', decrementLabel: 'Schwingstärke reduzieren', incrementLabel: 'Schwingstärke erhöhen',
+            onDecrease: canAdjust && motor.swing != null && motor.swing! > minSwing ? () => runMotor('swingMinus') : null,
+            onIncrease: canAdjust && motor.swing != null && motor.swing! < maxSwing ? () => runMotor('swingPlus') : null),
         ],
-        if (motor.activity != MotorActivity.unknown) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconButton(onPressed: motorSettingsReady && motor.swing != null && motor.swing! > minSwing ? () => runMotor('swingMinus') : null, icon: const Icon(Icons.remove)),
-          Text('Stärke ${motor.swing ?? "—"}'),
-          IconButton(onPressed: motorSettingsReady && motor.swing != null && motor.swing! < maxSwing ? () => runMotor('swingPlus') : null, icon: const Icon(Icons.add)),
-        ]),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconButton(onPressed: motorSettingsReady ? () => runMotor('minus') : null, icon: const Icon(Icons.remove)),
-          const Text('Restzeit ± 1 min'),
-          IconButton(onPressed: motorSettingsReady ? () => runMotor('plus') : null, icon: const Icon(Icons.add)),
-        ]),
+        const SizedBox(height: 12),
         Row(children: [
-          Expanded(child: OutlinedButton(onPressed: motorReady ? () => runMotor('stop') : null, child: const Text('Stopp'))),
-          const SizedBox(width: 8),
-          Expanded(child: FilledButton(onPressed: motorReady && motor.activity == MotorActivity.active ? () => runMotor('pause') : motorSettingsReady && motor.activity == MotorActivity.inactive ? () => runMotor(motorPaused ? 'resume' : 'start') : null, child: Text(motor.activity == MotorActivity.active ? 'Pause' : motorPaused ? 'Fortsetzen' : 'Start'))),
+          Expanded(child: OutlinedButton.icon(onPressed: motorReady ? () => runMotor('stop') : null, icon: const Icon(Icons.stop), label: const Text('Stopp'))),
+          const SizedBox(width: 12),
+          Expanded(child: FilledButton.icon(onPressed: motorReady && active ? () => runMotor('pause') : canAdjust && motor.activity == MotorActivity.inactive ? () => runMotor(motorPaused ? 'resume' : 'start') : null,
+            icon: Icon(active ? Icons.pause : Icons.play_arrow), label: Text(active ? 'Pause' : motorPaused ? 'Fortsetzen' : 'Start'))),
         ]),
         if (motorBusy) const LinearProgressIndicator(),
-        if (developerMode || motorUncertain) Text(motorStatus),
-      ] else FilledButton.tonal(onPressed: busy || reading || writingLight ? null : () => enableMotorTest(true), child: const Text('Motor-Testmodus aktivieren')),
-      if (motorUncertain) notice('Motorzustand nicht bestätigt. Physisch prüfen und Werte neu lesen.'),
-      if (motorUncertain || developerMode) FilledButton.tonal(onPressed: reading || motorBusy || writingLight || busy ? null : refresh, child: const Text('Werte aktualisieren')),
+        if (motorUncertain || developerMode) Text(motorStatus),
+      ] else FilledButton.tonal(onPressed: busy || reading || writingLight || motorBusy ? null : () => enableMotorTest(true), child: const Text('Motor-Testmodus aktivieren')),
+      if (!known || developerMode) FilledButton.tonal(onPressed: reading || motorBusy || writingLight || busy ? null : refresh, child: const Text('Werte aktualisieren')),
+      if (developerMode) Text('Ereignismodus: zuletzt empfangene Werte · $status'),
     ];
   }
   Future<void> copyProfile() async {
@@ -615,17 +623,17 @@ class _PureHomeState extends State<PureHome> {
       if (activeDevice != null && !canWriteLight) const Text('Lichtänderungen nur bei inaktiv gemeldetem Motor ohne Fehler.'),
       if (developerMode && activeDevice != null) Text('RGB ${liveRgb ?? "—"} · Helligkeit ${current("brightness") ?? "—"} %'),
       Text('Lichtfarbe', style: Theme.of(context).textTheme.titleLarge),
-      PureColorPicker(value: demoHsv, onChanged: (v) => setState(() { demoHsv = v; lightDraft = true; })),
-      Row(children: [const Icon(Icons.wb_sunny_outlined), Expanded(child: Slider(value: brightness, min: 0, max: 100, divisions: 100, onChanged: writingLight ? null : (v) => setState(() { brightness = v; lightDraft = true; }))), Text('$p %')]),
+      if (activeDevice == null || canWriteLight) PureColorPicker(value: demoHsv, onChanged: (v) => setState(() { demoHsv = v; lightDraft = true; })),
+      if (activeDevice == null || canWriteLight) Row(children: [const Icon(Icons.wb_sunny_outlined), Expanded(child: Slider(value: brightness, min: 0, max: 100, divisions: 100, onChanged: writingLight ? null : (v) => setState(() { brightness = v; lightDraft = true; }))), Text('$p %')]),
       Container(height: 56, decoration: BoxDecoration(color: preview, borderRadius: BorderRadius.circular(12), border: Border.all(color: Theme.of(context).colorScheme.outline))),
       const SizedBox(height: 12),
       if (developerMode) Text('RGB-Auswahl: ${c.red},${c.green},${c.blue}'),
-      if (activeDevice != null) ...[
+      if (activeDevice != null && canWriteLight) ...[
         FilledButton(onPressed: canWriteLight ? () => writeLight('rgb', '${c.red},${c.green},${c.blue}') : null, child: const Text('Farbe senden')),
         FilledButton(onPressed: canWriteLight ? () => writeLight('brightness', '$p') : null, child: const Text('Helligkeit senden')),
         OutlinedButton(onPressed: writingLight ? null : () { setState(() => lightDraft = false); refresh(); }, child: const Text('Motorwerte übernehmen')),
-        if (developerMode || lightStatus.startsWith('Schreibstatus') || lightStatus.startsWith('Abweichung')) Text(lightStatus),
       ],
+      if (activeDevice != null && (developerMode || lightStatus.startsWith('Schreibstatus') || lightStatus.startsWith('Abweichung'))) Text(lightStatus),
       ],
     ];
   }
@@ -663,7 +671,7 @@ class _PureHomeState extends State<PureHome> {
   List<Widget> settingsWidgets() => [
     ...deviceWidgets(),
     const Divider(),
-    SwitchListTile(title: const Text('Motor-Testmodus'), subtitle: const Text('Nur für beaufsichtigte Tests ohne Baby; nach Trennung erneut bestätigen.'), value: motorTest, onChanged: activeDevice == null || busy || motorBusy || reading || writingLight ? null : enableMotorTest),
+    SwitchListTile(title: const Text('Motor-Testmodus'), subtitle: const Text('Nur für beaufsichtigte Tests ohne Baby; nach Trennung erneut bestätigen.'), value: motorTest, onChanged: activeDevice == null || busy || motorBusy || reading || writingLight || (motorTest && (current('running') != '0' || motorPaused || motorUncertain)) ? null : enableMotorTest),
     SwitchListTile(title: const Text('Entwicklermodus'), subtitle: const Text('Technische Diagnose und Simulation anzeigen'), value: developerMode, onChanged: (v) => setState(() { developerMode = v; if (!v) { demoMode = false; demoTimer?.cancel(); demoPaused = false; seconds = 0; } })),
     if (developerMode) ...[
     SwitchListTile(title: const Text('Regelmäßiges Polling'), subtitle: const Text('Aus: automatische Meldungen und gezielte Leseabfragen.'), value: pollingEnabled, onChanged: busy || motorBusy ? null : (v) { setState(() => pollingEnabled = v); configurePoll(); }),
