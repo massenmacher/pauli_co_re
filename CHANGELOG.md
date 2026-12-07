@@ -4,6 +4,8 @@
 
 ## 0.7.0 (Entwicklung)
 
+- Verbindungsdialog ohne Diagnose-Bezeichnung, vereinfachte Verbindungsfehlermeldung. Bluetooth-Geräteliste sortierbar (Pure zuerst, Name A–Z, Signalstärke); mögliche Pure-Geräte hervorgehoben. Liste bei aktiver Verbindung ausgeblendet.
+
 - Drei Tabs: Wiege, Licht, Einstellungen. Technische Diagnose, Rohwerte, GATT-UUIDs, JSON-Export, Polling und Demo im Entwicklermodus.
 - Timer-Ring und kompakte Plus-/Minus-Bedienelemente in wiederverwendbare Widgets ausgelagert. Kompakte Statuszeile mit Bluetooth-Symbol, Gerätename, grafischer Akkuanzeige und Prozentwert. Vor Start Laufzeit-Slider (1–120 min) mit ±1-Minuten-Feineinstellung und Stärke-Stepper für lokale Sollwerte. Während einer Sitzung ausschließlich Plus-/Minus-Tasten für bestätigte Gerätewerte und gezielte Änderungen; keine Slider.
 - Licht-Bedienelemente ausgeblendet, wenn Änderungen nicht möglich sind. Fehlermeldungen bleiben sichtbar. Testmodus kann bei aktiver, pausierter oder unklarer Motoraktivität nicht deaktiviert werden.
