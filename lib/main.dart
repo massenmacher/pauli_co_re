@@ -8,6 +8,7 @@ import 'motor_state.dart';
 import 'motor_commands.dart';
 import 'countdown.dart';
 import 'color_picker.dart';
+import 'widgets/cradle_controls.dart';
 
 void main() => runApp(const PureApp());
 
@@ -16,8 +17,8 @@ class PureApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'Pure Wiegensteuerung',
-    theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xff486a60)),
+    title: 'P&C Steuerung',
+    theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xff26384d)),
     home: const PureHome(),
   );
 }
@@ -30,6 +31,8 @@ class PureHome extends StatefulWidget {
 
 class _PureHomeState extends State<PureHome> {
   int tab = 0;
+  bool developerMode = false;
+  bool demoMode = false;
   double level = 16;
   HSVColor demoHsv = const HSVColor.fromAHSV(1, 240, 1, 1);
   double brightness = 100;
@@ -50,9 +53,11 @@ class _PureHomeState extends State<PureHome> {
   String status = 'Nicht verbunden';
   BluetoothAdapterState adapter = BluetoothAdapterState.unknown;
   List<ScanResult> results = [];
+  String deviceSort = 'pure';
   BluetoothDevice? activeDevice;
   List<Map<String, dynamic>> profile = [];
   String? profileName;
+  Map<String, String> deviceInformation = {};
   StreamSubscription<List<ScanResult>>? scanSub;
   StreamSubscription<BluetoothAdapterState>? adapterSub;
   StreamSubscription<bool>? scanningSub;
@@ -88,7 +93,10 @@ class _PureHomeState extends State<PureHome> {
     if (pollingEnabled && activeDevice != null) poll = Timer.periodic(const Duration(seconds: 5), (_) => refresh());
   }
   Future<void> enableMotorTest(bool enable) async {
-    if (!enable) { setState(() { motorTest = false; motorPaused = false; }); return; }
+    if (!enable) {
+      if (current('running') != '0' || motorBusy || motorPaused || motorUncertain) return;
+      setState(() { motorTest = false; motorPaused = false; }); return;
+    }
     final epoch = generation;
     final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: const Text('Motor-Testmodus'),
@@ -130,7 +138,7 @@ class _PureHomeState extends State<PureHome> {
       if (mounted) setState(() => adapter = value);
     }, onError: (Object e) => message('Bluetooth: $e'));
     scanSub = FlutterBluePlus.scanResults.listen((value) {
-      if (mounted) setState(() => results = [...value]..sort((a,b) => score(b).compareTo(score(a))));
+      if (mounted) setState(() => results = [...value]);
     }, onError: (Object e) => message('Suche: $e'));
     scanningSub = FlutterBluePlus.isScanning.listen((value) {
       if (mounted) setState(() => scanning = value);
@@ -138,11 +146,35 @@ class _PureHomeState extends State<PureHome> {
   }
 
   String nameOf(ScanResult r) => r.advertisementData.advName.isNotEmpty ? r.advertisementData.advName : r.device.platformName;
-  int score(ScanResult r) {
+  bool isPureCandidate(ScanResult r) {
     final name = nameOf(r).toLowerCase();
-    final match = r.advertisementData.serviceUuids.any((id) => isCandidate(id.toString()));
-    return (name.contains('pauli') || name.contains('pure') ? 10000 : 0) + (match ? 5000 : 0) + r.rssi;
+    return name.contains('pauli') || name.contains('pure') ||
+        r.advertisementData.serviceUuids.any((id) => isCandidate(id.toString()));
   }
+
+  List<ScanResult> get sortedDevices {
+    final sorted = [...results];
+    int byName(ScanResult a, ScanResult b) {
+      final an = nameOf(a).trim().toLowerCase();
+      final bn = nameOf(b).trim().toLowerCase();
+      if (an.isEmpty != bn.isEmpty) return an.isEmpty ? 1 : -1;
+      final order = an.compareTo(bn);
+      return order != 0 ? order : a.device.remoteId.toString().compareTo(b.device.remoteId.toString());
+    }
+    sorted.sort((a, b) {
+      if (deviceSort == 'name') return byName(a, b);
+      if (deviceSort == 'pure') {
+        final ap = isPureCandidate(a);
+        final bp = isPureCandidate(b);
+        if (ap != bp) return ap ? -1 : 1;
+        if (!ap) return byName(a, b);
+      }
+      final signal = b.rssi.compareTo(a.rssi);
+      return signal != 0 ? signal : byName(a, b);
+    });
+    return sorted;
+  }
+
   void message(String text) {
     if (mounted) setState(() => status = text);
   }
@@ -158,12 +190,12 @@ class _PureHomeState extends State<PureHome> {
   Future<void> inspect(ScanResult r) async {
     if (busy || reading || activeDevice != null) return;
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Diagnoseverbindung'),
-      content: const Text('Nur mit leerer Wiege und unter Aufsicht. Original-App vorher schließen bzw. Verbindung trennen. Ist dies euer Pure-Motor? Es werden keine Motorbefehle gesendet.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Abbrechen')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Bestätigen'))],
+      title: const Text('Gerät verbinden'),
+      content: Text('Mit ${nameOf(r).isEmpty ? "diesem Bluetooth-Gerät" : nameOf(r)} verbinden? Bitte die Original-App vorher trennen.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Abbrechen')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Verbinden'))],
     ));
     if (!mounted || confirmed != true || busy || reading || activeDevice != null) return;
-    setState(() {busy = true; profile = []; profileName = null; status = 'Verbinde …';});
+    setState(() {busy = true; profile = []; profileName = null; deviceInformation = {}; status = 'Verbinde …';});
     final d = r.device;
     try {
       await FlutterBluePlus.stopScan();
@@ -176,6 +208,7 @@ class _PureHomeState extends State<PureHome> {
       activeDevice = d;
       hadConnection = true;
       demoTimer?.cancel();
+      demoMode = false;
       demoPaused = false;
       seconds = 0;
       recordMotorEvent('connection', 'connected', 'connection');
@@ -205,7 +238,7 @@ class _PureHomeState extends State<PureHome> {
             'indicate': c.properties.indicate,
           }).toList(),
         }).toList();
-        status = '${profile.length} Dienste gefunden. Keine Steuerbefehle gesendet.';
+        status = 'Verbunden';
       });
       if (!identical(activeDevice, d)) throw StateError('Verbindung verloren');
       final found = <String, BluetoothCharacteristic>{};
@@ -246,25 +279,50 @@ class _PureHomeState extends State<PureHome> {
       }
       if (mounted && identical(activeDevice, d)) {
         await refresh();
-        if (mounted && identical(activeDevice, d)) configurePoll();
+        if (mounted && identical(activeDevice, d)) {
+          await readDeviceInformation(services.expand((service) => normalizeUuid(service.uuid.toString()) == '0000180a-0000-1000-8000-00805f9b34fb' ? service.characteristics : <BluetoothCharacteristic>[]));
+          if (mounted && identical(activeDevice, d)) configurePoll();
+        }
       }
     } catch (e) {
       try { await d.disconnect(); } catch (_) {}
       invalidate();
       if (mounted) setState(() => activeDevice = null);
-      message('Diagnose fehlgeschlagen: $e');
+      message(developerMode ? 'Verbindung fehlgeschlagen: $e' : 'Verbindung fehlgeschlagen. Bitte erneut versuchen.');
     } finally {
       if (mounted) setState(() {busy = false;});
     }
   }
+  // Optional standard Device Information reads must not block profile support
+  // when a device does not expose a field. No writes to this service.
+  Future<void> readDeviceInformation(Iterable<BluetoothCharacteristic> characteristics) async {
+    final epoch = generation;
+    final info = <String, String>{};
+    const ids = {'manufacturer': '2a29', 'model': '2a24', 'hardware': '2a27', 'firmware': '2a26'};
+    for (final entry in ids.entries) {
+      if (!mounted || epoch != generation || activeDevice == null) return;
+      final matches = characteristics.where((c) => c.properties.read && normalizeUuid(c.uuid.toString()) == normalizeUuid(entry.value)).toList();
+      if (matches.length != 1) continue;
+      try {
+        final bytes = await matches.single.read(timeout: 5);
+        if (!mounted || epoch != generation || activeDevice == null) return;
+        if (bytes.length > 128) continue;
+        final value = utf8.decode(bytes).replaceAll('\u0000', '').trim();
+        if (value.isNotEmpty && !value.codeUnits.any((n) => n < 32 || n == 127)) info[entry.key] = value;
+      } catch (_) { /* Optional metadata; unavailable fields remain unknown. */ }
+    }
+    if (mounted && epoch == generation && activeDevice != null) setState(() => deviceInformation = info);
+  }
   void invalidate() {
     generation++;
+    deviceInformation = {};
     for (final sub in notifySubs) { unawaited(sub.cancel()); }
     notifySubs.clear();
     subscribed.clear();
     countdown.invalidate(); expiryChecked = false; displayTotal = null;
     motorTest = false; motorPaused = false; motorUncertain = true; motorStatus = '';
     lightDraft = false;
+    writingLight = false;
     lightStatus = '';
     poll?.cancel(); poll = null;
     readable = {}; values = {}; sampled = {};
@@ -299,7 +357,7 @@ class _PureHomeState extends State<PureHome> {
           }
         }
         if (next['errorState'] != null) faultReported = next['errorState'] == '1';
-        values = next; sampled = times; status = 'Diagnose · aktualisiert';
+        values = next; sampled = times; status = 'Verbunden';
         motorUncertain = next['running'] == null || next['errorState'] == null;
         if (next['running'] == '1' || next['errorState'] != '0') motorPaused = false;
         syncCountdown();
@@ -313,44 +371,69 @@ class _PureHomeState extends State<PureHome> {
       if (mounted && epoch == generation) setState(() {values = {}; sampled = {}; countdown.invalidate(); motorUncertain = true; status = 'Lesefehler; Motorzustand unbekannt: $e';});
     } finally { if (mounted) setState(() => reading = false); else reading = false; }
   }
-  Future<void> writeLight(String key, String payload) async {
-    if (!canWriteLight || !['rgb', 'brightness'].contains(key)) return;
-    final c = readable[key];
+  Future<void> writeLight(String rgb, String brightnessValue) async {
+    if (!canWriteLight) return;
+    final payloads = {'rgb': rgb, 'brightness': brightnessValue};
+    // Validate both writes before changing either characteristic.
+    for (final entry in payloads.entries) {
+      final key = entry.key;
+      final c = readable[key];
+      if (!['rgb', 'brightness'].contains(key) || c == null || !c.properties.write ||
+          decodeValue(key, ascii.encode(entry.value)) != entry.value) return;
+    }
     final run = readable['running'];
-    final bytes = ascii.encode(payload);
-    if (c == null || run == null || !c.properties.write || decodeValue(key, bytes) != payload) return;
+    final error = readable['errorState'];
+    if (run == null || error == null) return;
     final epoch = generation;
+    String? pendingKey;
+    int confirmed = 0;
     setState(() { writingLight = true; lightStatus = 'Übertrage …'; });
     try {
-      final error = readable['errorState'];
-      if (error == null) throw StateError('Fehlerstatus unbekannt');
-      final fault = decodeValue('errorState', await error.read(timeout: 5));
-      if (!mounted || epoch != generation) return;
-      setState(() {
-        if (fault != null) faultReported = fault == '1';
-        values['errorState'] = fault; sampled['errorState'] = DateTime.now();
-      });
-      if (fault != '0') throw StateError('Fehler gemeldet oder unbekannt');
-      final running = decodeValue('running', await run.read(timeout: 5));
-      if (!mounted || epoch != generation) return;
-      if (running != '0' || current('errorState') != '0') throw StateError('Motor nicht als inaktiv und fehlerfrei gemeldet');
-      await c.write(bytes, withoutResponse: false, timeout: 5);
-      if (!mounted || epoch != generation) return;
-      final actual = decodeValue(key, await c.read(timeout: 5));
-      if (!mounted || epoch != generation) return;
-      setState(() {
-        values[key] = actual; sampled[key] = DateTime.now();
-        lightStatus = actual == payload ? 'Rücklesen bestätigt: $actual' : 'Abweichung: ${actual ?? "unbekannt"}';
+      for (final entry in payloads.entries) {
+        if (!mounted || epoch != generation) return;
+        final key = entry.key;
+        final payload = entry.value;
+        final c = readable[key]!;
+        final bytes = ascii.encode(payload);
+        // Recheck the device before EACH write, holding the same operation lock.
+        final fault = decodeValue('errorState', await error.read(timeout: 5));
+        if (!mounted || epoch != generation) return;
+        setState(() {
+          if (fault != null) faultReported = fault == '1';
+          values['errorState'] = fault; sampled['errorState'] = DateTime.now();
+        });
+        if (fault != '0' || faultReported) throw StateError('Fehler gemeldet oder unbekannt');
+        final running = decodeValue('running', await run.read(timeout: 5));
+        if (!mounted || epoch != generation) return;
+        setState(() { values['running'] = running; sampled['running'] = DateTime.now(); });
+        if (running != '0' || current('errorState') != '0' || faultReported) throw StateError('Motor nicht als inaktiv und fehlerfrei gemeldet');
+        pendingKey = key;
+        await c.write(bytes, withoutResponse: false, timeout: 5);
+        if (!mounted || epoch != generation) return;
+        final actual = decodeValue(key, await c.read(timeout: 5));
+        if (!mounted || epoch != generation) return;
+        setState(() { values[key] = actual; sampled[key] = DateTime.now(); });
+        pendingKey = null;
+        if (actual != payload) throw StateError('Rückleseabweichung bei $key');
+        confirmed++;
+      }
+      if (mounted && epoch == generation) setState(() {
+        lightDraft = false;
+        lightStatus = 'Farbe und Helligkeit übernommen';
       });
     } catch (e) {
       if (mounted && epoch == generation) setState(() {
-        values.remove(key); sampled.remove(key);
-        lightStatus = 'Schreibstatus unbekannt: $e. Kein automatischer Wiederholungsversuch.';
+        if (pendingKey != null) { values.remove(pendingKey); sampled.remove(pendingKey); }
+        lightStatus = confirmed == 1
+            ? 'Teilweise übernommen: Farbe bestätigt, Helligkeit nicht bestätigt. Bitte Motorwerte prüfen.'
+            : 'Lichtänderung nicht vollständig bestätigt. Bitte Motorwerte prüfen.';
+        if (developerMode) lightStatus += ' $e';
       });
     } finally {
-      if (mounted) setState(() => writingLight = false);
+      if (mounted && epoch == generation) setState(() => writingLight = false);
     }
   }
+
   void requireSession(int epoch) {
     if (!mounted || epoch != generation || activeDevice == null || !motorTest) {
       throw StateError('Testverbindung nicht mehr verfügbar');
@@ -470,65 +553,74 @@ class _PureHomeState extends State<PureHome> {
   }
   List<Widget> liveWidgets() {
     final motor = MotorSnapshot.fromValues(current);
-    final shown = motorUncertain || faultReported || motor.errorState != MotorErrorState.clear ? null : countdown.stopped && motor.activity == MotorActivity.inactive ? targetMinutes * 60 : countdown.remaining;
-    final total = countdown.stopped ? targetMinutes * 60 : displayTotal ?? motor.total;
+    final known = !motorUncertain && !faultReported && motor.errorState == MotorErrorState.clear && motor.activity != MotorActivity.unknown;
+    final idle = known && motor.activity == MotorActivity.inactive && !motorPaused && !motorBusy;
+    final active = motor.activity == MotorActivity.active;
+    final session = active || motorPaused;
+    final shown = !known ? null : idle ? targetMinutes * 60 : countdown.remaining;
+    final total = idle ? targetMinutes * 60 : displayTotal ?? motor.total;
     final fraction = shown != null && total != null && total > 0 ? (shown / total).clamp(0.0,1.0).toDouble() : 0.0;
+    final canAdjust = motorSettingsReady && known;
     final error = Theme.of(context).colorScheme.error;
     return [
-      notice(motorTest ? 'MOTOR-TEST · Nur ohne Baby und beaufsichtigt. Keine Sicherheitsüberwachung.' : 'LIVE-DIAGNOSE · Testmodus in Info aktivieren.'),
-      if (!pollingEnabled) const Text('Ereignismodus: Anzeigen sind zuletzt empfangene Werte, keine Live-Garantie.'),
-      ListTile(leading: const Icon(Icons.bluetooth), title: Text(profileName ?? 'Pure'), subtitle: Text(status), trailing: Text('${current('battery') ?? '—'} %')),
+      DeviceStatusBar(
+        deviceName: profileName ?? 'Pure',
+        battery: int.tryParse(current('battery') ?? ''),
+        mainsAtStartup: current('charging') == '1' ? true : current('charging') == '0' ? false : null,
+        connected: activeDevice != null && !busy,
+      ),
+      const Text('Experimenteller Betrieb · nur ohne Baby und unter Aufsicht', textAlign: TextAlign.center),
       if (motor.errorState == MotorErrorState.reported || faultReported)
         Card(color: Theme.of(context).colorScheme.errorContainer, child: ListTile(
           leading: Icon(Icons.error_outline, color: error),
           title: const Text('Ein Fehler ist aufgetreten'),
-          subtitle: Text(motor.errorState == MotorErrorState.reported ? 'Motor meldet einen Fehler. Federwiege überprüfen und Hinweise der Original-Bedienungsanleitung beachten. Kein automatischer Neustart.' : 'Zuletzt wurde ein Fehler gemeldet. Aktueller Fehlerstatus nicht bestätigt.'),
+          subtitle: Text(motor.errorState == MotorErrorState.reported ? 'Motor überprüfen und Hinweise der Original-Bedienungsanleitung beachten. Kein automatischer Neustart.' : 'Zuletzt wurde ein Fehler gemeldet. Aktueller Status nicht bestätigt.'),
         ))
-      else if (motor.errorState == MotorErrorState.unknown)
-        notice('Fehlerstatus unbekannt. Motorbefehle gesperrt.')
-      else
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('Kein Fehler gemeldet')),
-      Center(child: SizedBox(width: 230, height: 230, child: Stack(alignment: Alignment.center, children: [
-        SizedBox.expand(child: CircularProgressIndicator(value: fraction, strokeWidth: 12, backgroundColor: Colors.grey.shade200, color: const Color(0xffed809b))),
-        Column(mainAxisSize: MainAxisSize.min, children: [Text(shown == null ? '—' : formatDuration(shown), style: Theme.of(context).textTheme.displayMedium), Text(countdown.stopped ? 'Gewählte Laufzeit' : countdown.running ? 'Restlaufzeit (geschätzt)' : 'Restlaufzeit'), Text(motor.label)]),
-      ]))),
-      ListTile(title: const Text('Schwingstärke'), trailing: Text(current('swing') ?? '—')),
-      ListTile(title: const Text('Versorgung beim Einschalten'), trailing: Text(current('charging') == '1' ? 'Netz' : current('charging') == '0' ? 'Akku' : '—')),
-      if (shown == null && !faultReported) notice('Restlaufzeit nicht bestätigt.'),
+      else if (!known && !busy)
+        notice('Motor- oder Fehlerstatus nicht eindeutig bestätigt. Physisch prüfen und Werte neu lesen.'),
+      const SizedBox(height: 16),
+      TimerRing(fraction: fraction, time: shown == null ? '—' : formatDuration(shown),
+        label: idle ? 'Gewählte Laufzeit' : countdown.running ? 'Restlaufzeit (geschätzt)' : 'Restlaufzeit',
+        stateLabel: motorBusy ? 'Übertrage …' : active ? 'Aktiv gemeldet' : !known ? 'Zustand unbekannt' : motorPaused ? 'Pausiert' : 'Inaktiv gemeldet'),
+      const SizedBox(height: 20),
       if (motorTest) ...[
-        if (motor.activity == MotorActivity.inactive && !motorPaused) ...[
-        Text('Neue Laufzeit: $targetMinutes min'),
-        Slider(value: targetMinutes.toDouble(), min: minMinutes.toDouble(), max: maxMinutes.toDouble(), divisions: maxMinutes-minMinutes, label: '$targetMinutes min', onChanged: motorSettingsReady ? (v) => setState(() => targetMinutes = v.round()) : null),
-        Text('Gewählte Schwingstärke: $targetSwing'),
-        Slider(value: targetSwing.toDouble(), min: minSwing.toDouble(), max: maxSwing.toDouble(), divisions: maxSwing-minSwing, label: '$targetSwing', onChanged: motorSettingsReady ? (v) => setState(() => targetSwing = v.round()) : null),
-        OutlinedButton(onPressed: motorSettingsReady ? () => runMotor('swing') : null, child: const Text('Stärke senden')),
+        if (idle) ...[
+          InitialDurationSlider(key: const Key('setup-time'),
+            minutes: targetMinutes, minimum: minMinutes, maximum: maxMinutes,
+            onChanged: canAdjust ? (v) => setState(() => targetMinutes = v) : null),
+          ValueStepper(key: const Key('setup-swing'), label: 'Schwingstärke', value: '$targetSwing', decrementLabel: 'Startstärke reduzieren', incrementLabel: 'Startstärke erhöhen',
+            onDecrease: canAdjust && targetSwing > minSwing ? () => setState(() => targetSwing--) : null,
+            onIncrease: canAdjust && targetSwing < maxSwing ? () => setState(() => targetSwing++) : null),
+        ] else if (session) ...[
+          ValueStepper(key: const Key('session-time'), label: 'Restlaufzeit', value: '± 1 min', decrementLabel: 'Restzeit um eine Minute reduzieren', incrementLabel: 'Restzeit um eine Minute erhöhen',
+            onDecrease: canAdjust && shown != null && shown >= 120 ? () => runMotor('minus') : null,
+            onIncrease: canAdjust && shown != null && shown <= maxMinutes * 60 - 60 ? () => runMotor('plus') : null),
+          ValueStepper(key: const Key('session-swing'), label: 'Schwingstärke', value: '${motor.swing ?? "—"}', decrementLabel: 'Schwingstärke reduzieren', incrementLabel: 'Schwingstärke erhöhen',
+            onDecrease: canAdjust && motor.swing != null && motor.swing! > minSwing ? () => runMotor('swingMinus') : null,
+            onIncrease: canAdjust && motor.swing != null && motor.swing! < maxSwing ? () => runMotor('swingPlus') : null),
         ],
-        if (motor.activity != MotorActivity.unknown) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconButton(onPressed: motorSettingsReady && motor.swing != null && motor.swing! > minSwing ? () => runMotor('swingMinus') : null, icon: const Icon(Icons.remove)),
-          Text('Stärke ${motor.swing ?? "—"}'),
-          IconButton(onPressed: motorSettingsReady && motor.swing != null && motor.swing! < maxSwing ? () => runMotor('swingPlus') : null, icon: const Icon(Icons.add)),
-        ]),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconButton(onPressed: motorSettingsReady ? () => runMotor('minus') : null, icon: const Icon(Icons.remove)),
-          const Text('Restzeit ± 1 min'),
-          IconButton(onPressed: motorSettingsReady ? () => runMotor('plus') : null, icon: const Icon(Icons.add)),
-        ]),
-        Row(children: [
-          Expanded(child: OutlinedButton(onPressed: motorReady ? () => runMotor('stop') : null, child: const Text('Stopp'))),
-          const SizedBox(width: 8),
-          Expanded(child: FilledButton(onPressed: motorReady && motor.activity == MotorActivity.active ? () => runMotor('pause') : motorSettingsReady && motor.activity == MotorActivity.inactive ? () => runMotor(motorPaused ? 'resume' : 'start') : null, child: Text(motor.activity == MotorActivity.active ? 'Pause' : motorPaused ? 'Fortsetzen' : 'Start'))),
-        ]),
+        const SizedBox(height: 12),
+        if (active || motorPaused) Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: motorReady ? () => runMotor('stop') : null, icon: const Icon(Icons.stop), label: const Text('Stopp'))),
+          const SizedBox(width: 12),
+          Expanded(child: FilledButton.icon(onPressed: active ? (motorReady ? () => runMotor('pause') : null) : canAdjust && motor.activity == MotorActivity.inactive ? () => runMotor('resume') : null,
+            icon: Icon(active ? Icons.pause : Icons.play_arrow), label: Text(active ? 'Pause' : 'Fortsetzen'))),
+        ]) else if (known && motor.activity == MotorActivity.inactive && !motorBusy)
+          FilledButton.icon(onPressed: canAdjust ? () => runMotor('start') : null, icon: const Icon(Icons.play_arrow), label: const Text('Start'))
+        else ...[
+          OutlinedButton.icon(onPressed: motorReady ? () => runMotor('stop') : null, icon: const Icon(Icons.stop), label: const Text('Stopp')),
+          const Text('Bei unklarem Motorzustand den Motor physisch prüfen; ggf. ausschalten.'),
+        ],
         if (motorBusy) const LinearProgressIndicator(),
-        Text(motorStatus),
-      ] else FilledButton.tonal(onPressed: busy || reading || writingLight ? null : () => enableMotorTest(true), child: const Text('Motor-Testmodus aktivieren')),
-      if (motorUncertain) notice('Motorzustand nicht bestätigt. Physisch prüfen und Werte neu lesen.'),
-      FilledButton.tonal(onPressed: reading || motorBusy || writingLight || busy ? null : refresh, child: const Text('Werte aktualisieren')),
-      OutlinedButton(onPressed: motorBusy || writingLight || busy ? null : disconnect, child: const Text('Verbindung trennen')),
+        if (motorUncertain || developerMode) Text(motorStatus),
+      ] else FilledButton.tonal(onPressed: busy || reading || writingLight || motorBusy ? null : () => enableMotorTest(true), child: const Text('Motor-Testmodus aktivieren')),
+      if (!known || developerMode) FilledButton.tonal(onPressed: reading || motorBusy || writingLight || busy ? null : refresh, child: const Text('Werte aktualisieren')),
+      if (developerMode) Text('Ereignismodus: zuletzt empfangene Werte · $status'),
     ];
   }
   Future<void> copyProfile() async {
     final data = const JsonEncoder.withIndent('  ').convert({
-      'schema': 4, 'source': 'Pure Diagnose v0.6.1', 'device_name': profileName,
+      'schema': 5, 'source': 'P&C Steuerung v0.7.0', 'device_name': profileName, 'device_information': deviceInformation,
       'mode': motorTest ? 'experimental motor test' : 'diagnosis and LED', 'polling': pollingEnabled, 'subscriptions': subscribed.toList(), 'motor_events': motorEvents, 'services': profile, 'values': values, 'sampled': sampled.map((k,v) => MapEntry(k,v.toIso8601String())),
     });
     await Clipboard.setData(ClipboardData(text: data));
@@ -558,23 +650,26 @@ class _PureHomeState extends State<PureHome> {
   Widget notice(String text) => Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(text)));
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Pure Wiegensteuerung'), actions: const [Padding(padding: EdgeInsets.all(16), child: Text('v0.6.1'))]),
-    body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: tab == 0 ? (activeDevice != null ? liveWidgets() : hadConnection ? disconnectedWidgets() : demoWidgets()) : tab == 1 ? colorWidgets() : tab == 2 ? deviceWidgets() : infoWidgets())),
+    appBar: AppBar(title: Text(['Wiege','Licht','Einstellungen'][tab])),
+    body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: tab == 0 ? (activeDevice != null ? liveWidgets() : demoMode && developerMode ? demoWidgets() : disconnectedWidgets()) : tab == 1 ? colorWidgets() : settingsWidgets())),
     bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i), destinations: const [
       NavigationDestination(icon: Icon(Icons.child_care), label: 'Wiege'),
-      NavigationDestination(icon: Icon(Icons.palette_outlined), label: 'Farbe'),
-      NavigationDestination(icon: Icon(Icons.bluetooth), label: 'Geräte'),
-      NavigationDestination(icon: Icon(Icons.info_outline), label: 'Info'),
+      NavigationDestination(icon: Icon(Icons.palette_outlined), label: 'Licht'),
+      NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Einstellungen'),
     ]),
   );
   List<Widget> disconnectedWidgets() => [
-    notice('Verbindung verloren oder getrennt. Tatsächlicher Motorzustand unbekannt. Die App kann den Motor nicht stoppen.'),
+    const SizedBox(height: 32),
+    const Icon(Icons.bluetooth_searching, size: 72),
+    Center(child: Text(hadConnection ? 'Verbindung getrennt' : 'Keine Wiege verbunden', style: Theme.of(context).textTheme.headlineSmall)),
+    if (hadConnection) notice('Tatsächlicher Motorzustand unbekannt. Die App kann den Motor nicht stoppen.'),
     if (faultReported) notice('Zuletzt wurde ein Motorfehler gemeldet; aktueller Fehlerstatus unbekannt.'),
     FilledButton(onPressed: () => setState(() => tab = 2), child: const Text('Geräte öffnen')),
-    OutlinedButton(onPressed: () => setState(() => hadConnection = false), child: const Text('Zur lokalen Demo wechseln')),
+    if (developerMode) OutlinedButton(onPressed: () => setState(() => demoMode = true), child: const Text('Lokale Demo öffnen')),
   ];
   List<Widget> demoWidgets() => [
-    notice('DEMO – Motorsteuerung gesperrt. Alle Werte auf dieser Seite sind simuliert; keine Verbindung zu einem Motor.'),
+    notice('DEMO – alle Werte simuliert, keine Motorverbindung.'),
+    TextButton(onPressed: () => setState(() { demoMode = false; demoTimer?.cancel(); demoPaused = false; seconds = 0; }), child: const Text('Demo verlassen')),
     const SizedBox(height: 18),
     Icon(Icons.bedtime_outlined, size: 78, color: Theme.of(context).colorScheme.primary),
     Center(child: Text(demoRunning ? 'Simulation läuft' : demoPaused ? 'Simulation pausiert' : 'Simulation steht')),
@@ -598,46 +693,66 @@ class _PureHomeState extends State<PureHome> {
   List<Widget> colorWidgets() {
     final c = demoHsv.toColor();
     final p = brightness.round();
-    final preview = Color.fromARGB(255, (c.red * p / 100).round(), (c.green * p / 100).round(), (c.blue * p / 100).round());
+    // Preview shows the selected HSV color independently of LED brightness.
+    final preview = c;
     final liveRgb = current('rgb');
-    final channels = liveRgb?.split(',').map(int.parse).toList();
+
     return [
-      if (activeDevice != null) ...[
-        notice('Motorwerte (Rücklesen): RGB ${liveRgb ?? '—'} · Helligkeit ${current('brightness') ?? '—'} %'),
-        if (channels != null) Container(height: 60, color: Color.fromARGB(255, channels[0], channels[1], channels[2])),
-        const Divider(),
-      ],
-      notice(activeDevice == null ? 'DEMO – keine Übertragung.' : 'LED-Test ausschließlich an leerer Wiege. Auswahl lokal; Übertragung nur über die jeweiligen Senden-Tasten.'),
-      PureColorPicker(value: demoHsv, onChanged: (v) => setState(() { demoHsv = v; lightDraft = true; })),
-      Row(children: [const Icon(Icons.wb_sunny_outlined), Expanded(child: Slider(value: brightness, min: 0, max: 100, divisions: 100, onChanged: writingLight ? null : (v) => setState(() { brightness = v; lightDraft = true; }))), Text('$p %')]),
+      if (activeDevice == null && !demoMode) ...[
+        const Icon(Icons.lightbulb_outline, size: 64),
+        notice('Verbinde zuerst deine Wiege, um das Licht einzustellen.'),
+        FilledButton(onPressed: () => setState(() => tab = 2), child: const Text('Gerät verbinden')),
+      ] else ...[
+      if (activeDevice == null) notice('DEMO – keine Übertragung.'),
+      if (activeDevice != null && !canWriteLight && !writingLight) const Text('Lichtänderungen nur bei inaktiv gemeldetem Motor ohne Fehler und bekannten Lichtwerten.'),
+      if (developerMode && activeDevice != null) Text('RGB ${liveRgb ?? "—"} · Helligkeit ${current("brightness") ?? "—"} %'),
+      Text('Lichtfarbe', style: Theme.of(context).textTheme.titleLarge),
+      if (activeDevice == null || canWriteLight) PureColorPicker(value: demoHsv, onChanged: (v) => setState(() { demoHsv = v; lightDraft = true; })),
+      if (activeDevice == null || canWriteLight) Row(children: [const Icon(Icons.wb_sunny_outlined), Expanded(child: Slider(value: brightness, min: 0, max: 100, divisions: 100, onChanged: writingLight ? null : (v) => setState(() { brightness = v; lightDraft = true; }))), Text('$p %')]),
       Container(height: 56, decoration: BoxDecoration(color: preview, borderRadius: BorderRadius.circular(12), border: Border.all(color: Theme.of(context).colorScheme.outline))),
       const SizedBox(height: 12),
-      Text('RGB-Demowert: ${c.red},${c.green},${c.blue}'),
-      Text('Helligkeit als Prozentwert: $p'),
-      const Text('Messungen stützen ASCII-Prozentwerte.'),
+      if (developerMode) Text('RGB-Auswahl: ${c.red},${c.green},${c.blue}'),
       if (activeDevice != null) ...[
-        FilledButton(onPressed: canWriteLight ? () => writeLight('rgb', '${c.red},${c.green},${c.blue}') : null, child: const Text('Farbe senden')),
-        FilledButton(onPressed: canWriteLight ? () => writeLight('brightness', '$p') : null, child: const Text('Helligkeit senden')),
-        OutlinedButton(onPressed: writingLight ? null : () { setState(() => lightDraft = false); refresh(); }, child: const Text('Motorwerte übernehmen')),
-        Text(lightStatus),
+        FilledButton(onPressed: canWriteLight ? () => writeLight('${c.red},${c.green},${c.blue}', '$p') : null, child: const Text('Licht übernehmen')),
+        if (writingLight) const LinearProgressIndicator(),
+        if (!writingLight && lightStatus.isNotEmpty) Text(lightStatus),
+        if (developerMode || !canWriteLight || lightStatus.startsWith('Teilweise') || lightStatus.startsWith('Lichtänderung'))
+          OutlinedButton(onPressed: writingLight || reading || busy || motorBusy ? null : () { setState(() => lightDraft = false); refresh(); }, child: const Text('Motorwerte übernehmen')),
+      ],
       ],
     ];
   }
   List<Widget> deviceWidgets() => [
-    notice('Diagnosemodus – Geräte finden und bekannte GATT-Werte lesen. Ausschließlich mit leerer Wiege testen.'),
-    Text('Bluetooth: ${adapter.name}'),
-    Text(status),
+    Text('Bluetooth-Gerät', style: Theme.of(context).textTheme.titleLarge),
+    Text(activeDevice != null ? 'Verbunden mit ${profileName ?? "Pure"}' : status),
+    if (developerMode) Text('Bluetooth: ${adapter.name}'),
     const SizedBox(height: 8),
     FilledButton.icon(onPressed: busy || (adapter != BluetoothAdapterState.on && adapter != BluetoothAdapterState.unknown) ? null : scan, icon: const Icon(Icons.bluetooth_searching), label: Text(scanning ? 'Suche stoppen' : 'Geräte suchen')),
     if (activeDevice != null) OutlinedButton(onPressed: busy || motorBusy || writingLight ? null : disconnect, child: const Text('Trennen')),
     if (busy || scanning) const LinearProgressIndicator(),
-    for (final r in results) ListTile(
-      leading: const Icon(Icons.bluetooth),
+    if (activeDevice == null && results.isNotEmpty) ...[
+      const SizedBox(height: 8),
+      Row(children: [
+        const Icon(Icons.sort),
+        const SizedBox(width: 8),
+        const Text('Sortieren nach'),
+        const SizedBox(width: 12),
+        Expanded(child: DropdownButton<String>(isExpanded: true, value: deviceSort, items: const [
+          DropdownMenuItem(value: 'pure', child: Text('Pure zuerst')),
+          DropdownMenuItem(value: 'name', child: Text('Name (A–Z)')),
+          DropdownMenuItem(value: 'signal', child: Text('Signalstärke')),
+        ], onChanged: (v) { if (v != null) setState(() => deviceSort = v); })),
+      ]),
+    ],
+    for (final r in activeDevice == null ? sortedDevices : <ScanResult>[]) ListTile(
+      leading: Icon(isPureCandidate(r) ? Icons.child_care : Icons.bluetooth, color: isPureCandidate(r) ? Theme.of(context).colorScheme.primary : null),
       title: Text(nameOf(r).isEmpty ? 'Unbenanntes Gerät' : nameOf(r)),
-      subtitle: Text('${r.rssi} dBm · ${r.advertisementData.serviceUuids.any((id) => isCandidate(id.toString())) ? 'UUID-Kandidat gefunden' : 'Keine UUID-Übereinstimmung in Werbung'}'),
+      subtitle: developerMode ? Text('${r.rssi} dBm') : isPureCandidate(r) ? const Text('Mögliches Pure-Gerät') : null,
       trailing: const Icon(Icons.chevron_right),
       onTap: busy || activeDevice != null ? null : () => inspect(r),
     ),
+  ];
+  List<Widget> diagnosticProfileWidgets() => [
     if (profile.isNotEmpty) ...[
       const Divider(),
       Text('Erfasste Dienste – $profileName', style: Theme.of(context).textTheme.titleMedium),
@@ -652,16 +767,26 @@ class _PureHomeState extends State<PureHome> {
       ),
     ],
   ];
-  List<Widget> infoWidgets() => [
-    Text('Technischer Stand', style: Theme.of(context).textTheme.headlineSmall),
-    const Text('Lokaler Prototyp ohne Konto oder Server. Kein Herstellerprodukt. Kein Ersatz für die Originalsteuerung.'),
-    const SizedBox(height: 12),
-    const Text('5 individuelle Services, 10 Characteristics aus nRF Connect. Lesemapping beobachtet.'),
-    SwitchListTile(title: const Text('Motor-Testmodus'), subtitle: const Text('Nur für beaufsichtigte Tests ohne Baby; nach Trennung erneut bestätigen.'), value: motorTest, onChanged: activeDevice == null || busy || motorBusy || reading || writingLight ? null : enableMotorTest),
+  List<Widget> settingsWidgets() => [
+    ...deviceWidgets(),
+    if (activeDevice != null) ...[
+      const Divider(),
+      Text('Geräteinformationen', style: Theme.of(context).textTheme.titleLarge),
+      for (final entry in const {'manufacturer': 'Hersteller', 'model': 'Modell', 'hardware': 'Hardware-Revision', 'firmware': 'Firmware-Version'}.entries)
+        ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(entry.value), trailing: Text(deviceInformation[entry.key] ?? '—')),
+    ],
+    const Divider(),
+    SwitchListTile(title: const Text('Motor-Testmodus'), subtitle: const Text('Nur für beaufsichtigte Tests ohne Baby; nach Trennung erneut bestätigen.'), value: motorTest, onChanged: activeDevice == null || busy || motorBusy || reading || writingLight || (motorTest && (current('running') != '0' || motorPaused || motorUncertain)) ? null : enableMotorTest),
+    SwitchListTile(title: const Text('Entwicklermodus'), subtitle: const Text('Technische Diagnose und Simulation anzeigen'), value: developerMode, onChanged: (v) => setState(() { developerMode = v; if (!v) { demoMode = false; demoTimer?.cancel(); demoPaused = false; seconds = 0; } })),
+    if (developerMode) ...[
     SwitchListTile(title: const Text('Regelmäßiges Polling'), subtitle: const Text('Aus: automatische Meldungen und gezielte Leseabfragen.'), value: pollingEnabled, onChanged: busy || motorBusy ? null : (v) { setState(() => pollingEnabled = v); configurePoll(); }),
+    if (activeDevice == null) OutlinedButton(onPressed: () => setState(() { demoMode = true; tab = 0; }), child: const Text('Lokale Demo öffnen')),
     Text('Aktive Notify-Abonnements: ${subscribed.join(", ")}'),
     const Text('ASCII-Lesewerte, Timer in Sekunden, RGB und Helligkeit. Experimentelle Motorbefehle nur im Testmodus.'),
     for (final field in fields.entries) ListTile(dense: true, title: Text(field.value.$3), subtitle: Text(field.value.$2), trailing: Text(current(field.key) ?? '—')),
-    const Text('Keine Fehlerquittierung, keine automatische Wiederverbindung, keine Firmware-Änderung. Vor realer Nutzung müssen Protokoll und Sicherheitsverhalten unabhängig geprüft werden.'),
+    ...diagnosticProfileWidgets(),
+    ],
+    const Divider(),
+    const ListTile(title: Text('Über die App'), subtitle: Text('P&C Steuerung · v0.7.0\nUnabhängiger experimenteller Prototyp. Keine Sicherheitsfreigabe.')),
   ];
 }
