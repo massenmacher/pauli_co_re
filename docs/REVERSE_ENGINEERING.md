@@ -25,7 +25,7 @@ Gerätename Pauli & CO pure. Fünf individuelle Services, zehn Characteristics. 
 | c4156a37-244b-4bd9-8720-ef152e0d2a1a | 5244aab8-b4a5-48c6-838d-fd447247e3b8 | 0x0068 | R,W | brightness: Prozent 0–100 |
 | c4156a37-244b-4bd9-8720-ef152e0d2a1a | a4feaf2d-f0ae-4598-aa82-3f7c860e38a9 | 0x006a | R,W | extra: unbekannt, bisher 75, nicht schreiben |
 
-Standard Device Information 180A (2A29 Hersteller, 2A24 Modell, 2A27 Hardware, 2A26 Firmware) noch nicht gezielt ausgewertet. 1–120 Minuten und 10–20 sind beobachtete UI-Grenzen, keine geprüften Hardware-Sicherheitsgrenzen.
+Standard Device Information 180A inzwischen am 07.12.2026 ausgelesen; siehe Ergänzung unten. 1–120 Minuten und 10–20 sind beobachtete UI-Grenzen, keine geprüften Hardware-Sicherheitsgrenzen.
 
 ## Original-App: beobachtete ATT-Writes
 Alle zehn Kontrollwrites in der früheren Auswertung ATT Write Request 0x12 mit Response 0x13, keine Write Commands 0x52; CCCD-Writes getrennt. Zeit CET:
@@ -60,4 +60,47 @@ Nutzer beobachtete am 30.11.2026 mit Testgewicht nach Entlastung: rote LED, Moto
 - Rekonstruierte Teilpfade: motor_controlling/motor_reporsiotry.dart (Schreibweise laut früherem Bericht), bluetooth_constants.dart, ble_service_extension.dart, ble_services/{battery_service,device_state_service,rgb_service,swing_level_service,timer_level_service}.dart; timer/countdown_timer_provider.dart; color_picker/{brightness_picker_provider,color_picker_providers}.dart; init/{ble_connect,device_state_listener,connect_timer}.dart; device_list/device_repository.dart. Pfade und Symbole vor genauer AOT-Analyse verifizieren.
 
 ## Offene Fragen
-Rainbow-UUID und extra=75, total-Aktualisierung bei Start/Verlängerung, genaue Fehlerquittierungsbedingungen, Notification-Verhalten bei unterschiedlichen Firmwarevarianten, Device Information, Android/iOS Hintergrund- und Wiederverbindungsverhalten. Original-App setzt laut Nutzer Helligkeit beim erneuten Öffnen auf 100; nicht automatisch übernehmen. Keine unbestätigten Schreibbefehle ausprobieren.
+Rainbow-UUID und extra=75, total-Aktualisierung bei Start/Verlängerung, genaue Fehlerquittierungsbedingungen, Notification-Verhalten bei unterschiedlichen Firmwarevarianten, Android/iOS Hintergrund- und Wiederverbindungsverhalten. Original-App setzt laut Nutzer Helligkeit beim erneuten Öffnen auf 100; nicht automatisch übernehmen. Keine unbestätigten Schreibbefehle ausprobieren.
+
+## Ergänzung 2026-12-07 – Original-App-Logging, Debug-Route und Geräteinformationen
+
+**Quelle:** vom Nutzer bereitgestellte Logcat-Ausgaben (ca. 20:57–20:58 und 21:35–21:36 CET), Screenshot der Original-Debug-Seite sowie nRF-Connect-Leseprotokoll (21:42–21:44 CET). Zusammenfassung ohne Geräteadresse oder Rohlogs.
+
+### Original-App: Laufzeitbeobachtungen
+- Version 1.1.2 (38), Android-Paket com.envixo.pauliundco.de, Launcher .MainActivity, Release ohne DEBUGGABLE-Flag. Im Package-Dump keine separate Debug-Activity oder registrierten Deep Links erkennbar.
+- Interne Flutter-Route /Debug über ADB erreichbar; Nutzer bestätigte den Erfolg mit Screenshot. Aufruf bei ausgeschaltetem Motor: adb shell am force-stop com.envixo.pauliundco.de; anschließend adb shell am start -W -n com.envixo.pauliundco.de/.MainActivity --es route "/Debug". Original-App kann sich selbstständig erneut verbinden. Keine APK-Modifikation erforderlich.
+- DebugPage enthält Device State, Turn Rainbow On/Off sowie Service-Liste. Rainbow ist damit ein Debug-UI-Feature, nicht in der regulären UI gefunden.
+- Wiederholte Betätigung beider Rainbow-Schaltflächen ohne sichtbare Änderung. Log: RGBService rainbowCharacteristic is null (z.B. 21:35:47.487 und 21:35:49.894). Die UUID a4feaf2d-f0ae-4598-aa82-3f7c860e38a9 wird trotzdem bei Discovery gefunden; d9c6087f-d536-4d38-bfd7-6bba43d52161 fehlt. Zusammenhang von extra mit Original-Rainbow unwahrscheinlicher; keine direkte Getter-Zuordnung nachgewiesen. Einschränkung: auch runStateCharacteristic is null erschien beim Seitenwechsel; Verbindungskontext als alternative Erklärung nicht ausgeschlossen. Kein HCI-Schreibnachweis für den Rainbow-Test. Keine unbekannten Schreibwerte testen.
+- 20:57:10.703, 20:57:20.514, 20:57:30.527, 20:57:40.516: getDeviceState etwa alle 10 s im beobachteten Normalbetrieb (plus Listener). Ergänzt/korrigiert frühere reine Ereignismodus-Hypothese. Kein Nachweis, dass alle Characteristics periodisch gelesen werden. Read und Listener können dasselbe Ereignis abbilden.
+- Lokaler Timer direkt im Log bestätigt: startTimer newState mit startTime/endTime/duration/pausedTime/status. 43 min = 2580000000 Mikrosekunden; tick etwa jede Sekunde; nach Aktivitätsmeldung 1 getDuration. Pause: turnDevice(off), pausedDevice, event 0; Fortsetzen: turnDevice(on), event 1, getDuration.
+- Normalstart: setInterval, TimerLevelService setToDefault, ca. 95–99 ms später setTime, turnDevice(on), Aktivitätsmeldung und getDuration. Bedeutung von setToDefault weiterhin offen; Zuordnung zu konkretem ATT-Befehl erfordert synchrones Logcat/HCI. Kein Anlass, unbekannte Reset- oder Fehlerquittierungsbefehle nachzubilden.
+- Helligkeits-Setter bei Sliderbewegung etwa alle 105 ms protokolliert. Original-App versucht nach Verbindungsverlust automatisch erneut zu verbinden. Wiederverbindung nach Pause meldete Restzeit 52 s. P&C Steuerung übernimmt keinen automatischen Motorstart.
+
+### nRF Connect: erstmals verifiziertes Geräteprofil
+Standardservice 180A:
+| Characteristic | Wert | ASCII-Hex |
+|---|---|---|
+| 2A29 Hersteller | Pauli & Co Manufaktur GmbH | 50 61 75 6C 69 20 26 20 43 6F 20 4D 61 6E 75 66 61 6B 74 75 72 20 47 6D 62 48 |
+| 2A24 Modell | pure | 70 75 72 65 |
+| 2A27 Hardware | 1.7 | 31 2E 37 |
+| 2A26 Firmware | 2.1 | 32 2E 31 |
+
+Zwei vollständige Reads (21:42:49–50 und 21:43:50–52), je 17 lesbare Characteristics, identische Werte:
+| Feld | ASCII | Hex |
+|---|---|---|
+| battery | 93 | 39 33 |
+| charging | 0 | 30 |
+| running | 0 | 30 |
+| errorState | 0 | 30 |
+| remaining | 60 | 36 30 |
+| total | 60 | 36 30 |
+| swing | 16 | 31 36 |
+| rgb | 74,25,205 | 37 34 2C 32 35 2C 32 30 35 |
+| brightness | 47 | 34 37 |
+| extra | 75 | 37 35 |
+
+Alle fünf individuellen Services und zehn Characteristics erneut bestätigt. Swing weiterhin mit N-Eigenschaft ohne sichtbaren CCCD. Erster Verbindungsversuch GATT 133, zweiter erfolgreich. Connection interval 48.75 ms, latency 0, timeout 5000 ms beobachtet; keine allgemeine Vorgabe für die App.
+
+### Helligkeit und Rainbow: Schlussfolgerungen
+Original-App loggte beim Initialisieren um 21:35:41, 21:36:05 und 21:36:38 jeweils brightness: 141; nRF später 47. 141 = 3 × 47, aber Messungen nicht gleichzeitig und kein Beweis einer Umrechnung. 0–100 bleibt bisher beobachteter/implementierter Steuerbereich; keine Bereichsausweitung ohne Beleg. Weitere Analyse von getBrightness/receiveBrightness und synchroner BLE-Mitschnitt als Forschungs-TODO.
+Extra=75 ist eindeutig ASCII 37 35, kein einzelnes Byte 0x4B oder 0x75. Firmwareinterne Bitmaskeninterpretation bleibt theoretisch möglich, Funktion unbekannt. Nur lesen. Rainbow für HW 1.7/FW 2.1 mit Original-App nicht erfolgreich, keine Aussage über andere Varianten.
