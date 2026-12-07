@@ -4,6 +4,8 @@
 
 ## 0.7.0 (Entwicklung)
 
+- Farbe und Helligkeit über eine gemeinsame Schaltfläche übernehmen; sequenzielle BLE-Schreibvorgänge mit separater Zustandsprüfung und Rücklesen, Teilerfolg anzeigen, keine automatische Wiederholung.
+
 - Farbvorschau zeigt die gewählte HSV-Farbe unabhängig vom separaten LED-Helligkeitsregler.
 
 - Verbindungsdialog ohne Diagnose-Bezeichnung, vereinfachte Verbindungsfehlermeldung. Bluetooth-Geräteliste sortierbar (Pure zuerst, Name A–Z, Signalstärke); mögliche Pure-Geräte hervorgehoben. Liste bei aktiver Verbindung ausgeblendet.
