@@ -4,6 +4,9 @@
 
 ## 0.7.0 (Entwicklung)
 
+- Geräteinformationen (Hersteller, Modell, Hardware-Revision, Firmware-Version) beim Verbinden optional lesen, in Einstellungen anzeigen und in Diagnoseexport Schema 5 aufnehmen. Fehlende Angaben blockieren die Profilprüfung nicht.
+- Im bestätigten Ruhezustand ausschließlich Start über volle Breite; laufend Stopp/Pause, pausiert Stopp/Fortsetzen. Bei unklarem Zustand Stopp statt Start. Neue Änderungen noch nicht kompiliert oder hardwaregetestet.
+
 - Farbe und Helligkeit über eine gemeinsame Schaltfläche übernehmen; sequenzielle BLE-Schreibvorgänge mit separater Zustandsprüfung und Rücklesen, Teilerfolg anzeigen, keine automatische Wiederholung.
 
 - Farbvorschau zeigt die gewählte HSV-Farbe unabhängig vom separaten LED-Helligkeitsregler.
