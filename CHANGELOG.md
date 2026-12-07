@@ -4,6 +4,8 @@
 
 ## 0.7.0 (Entwicklung)
 
+- Farbvorschau zeigt die gewählte HSV-Farbe unabhängig vom separaten LED-Helligkeitsregler.
+
 - Verbindungsdialog ohne Diagnose-Bezeichnung, vereinfachte Verbindungsfehlermeldung. Bluetooth-Geräteliste sortierbar (Pure zuerst, Name A–Z, Signalstärke); mögliche Pure-Geräte hervorgehoben. Liste bei aktiver Verbindung ausgeblendet.
 
 - Drei Tabs: Wiege, Licht, Einstellungen. Technische Diagnose, Rohwerte, GATT-UUIDs, JSON-Export, Polling und Demo im Entwicklermodus.
