@@ -104,3 +104,11 @@ Alle fünf individuellen Services und zehn Characteristics erneut bestätigt. Sw
 ### Helligkeit und Rainbow: Schlussfolgerungen
 Original-App loggte beim Initialisieren um 21:35:41, 21:36:05 und 21:36:38 jeweils brightness: 141; nRF später 47. 141 = 3 × 47, aber Messungen nicht gleichzeitig und kein Beweis einer Umrechnung. 0–100 bleibt bisher beobachteter/implementierter Steuerbereich; keine Bereichsausweitung ohne Beleg. Weitere Analyse von getBrightness/receiveBrightness und synchroner BLE-Mitschnitt als Forschungs-TODO.
 Extra=75 ist eindeutig ASCII 37 35, kein einzelnes Byte 0x4B oder 0x75. Firmwareinterne Bitmaskeninterpretation bleibt theoretisch möglich, Funktion unbekannt. Nur lesen. Rainbow für HW 1.7/FW 2.1 mit Original-App nicht erfolgreich, keine Aussage über andere Varianten.
+
+## Randnotiz: öffentliche Referenzen zur Original-App (07.12.2026)
+
+- Niklas Bartsch führt Pauli & Co als Kundenprojekt in seinem [Entwicklerportfolio](https://wirbauendeineapp.de/) (Flutter, BLE, Wippgeschwindigkeit, Timer, LED und Sicherheitsstopp bei Widerstandserkennung).
+- Sein [Projektbericht „Smart Motion – Federwiegen intelligent steuern“ vom 27.11.2024](https://niklasbartsch.de/smart-motion-federwiegen-intelligent-steuern/) beschreibt die App für PAULI & CO pure, Android/iOS, Flutter, BLE, responsives UI und Zustandsverwaltung mit einem Werkzeug wie Riverpod. Automatische Abschaltung und visuelle Warnungen werden als Produktfunktionen beschrieben. Die Verteilung der Schutzfunktionen zwischen App und Firmware wird nicht erläutert; keine Sicherheitsfreigabe für die Ersatz-App daraus ableitbar.
+- Der Bericht ist eine Projektvorstellung, keine wissenschaftliche BLE-Arbeit. Das Portfolio nennt als Bachelorarbeitsprojekt vielmehr die Migration der Owl2go-App von React zu Flutter.
+- Android-Paketname com.envixo.pauliundco.de weist auf Envixo hin; dessen genaue Rolle, mögliche Vorgängerversionen und Zuständigkeit für Firmware bleiben ungeklärt.
+- Keine öffentliche BLE-Spezifikation oder Originalquellcode in den untersuchten Quellen gefunden. Keine Kontaktaufnahme erfolgt. Herkunftsrecherche damit vorerst abgeschlossen; keine Änderung am Protokoll oder an der Roadmap.
