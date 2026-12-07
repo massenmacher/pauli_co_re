@@ -17,7 +17,7 @@ class PureApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'Pure Wiegensteuerung',
+    title: 'P&C Steuerung',
     theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xff26384d)),
     home: const PureHome(),
   );
@@ -723,6 +723,6 @@ class _PureHomeState extends State<PureHome> {
     ...diagnosticProfileWidgets(),
     ],
     const Divider(),
-    const ListTile(title: Text('Über die App'), subtitle: Text('Pure Wiegensteuerung · v0.7.0\nUnabhängiger experimenteller Prototyp. Keine Sicherheitsfreigabe.')),
+    const ListTile(title: Text('Über die App'), subtitle: Text('P&C Steuerung · v0.7.0\nUnabhängiger experimenteller Prototyp. Keine Sicherheitsfreigabe.')),
   ];
 }
