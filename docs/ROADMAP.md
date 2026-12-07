@@ -1,25 +1,24 @@
 # Entwicklungsfahrplan
 
-Stand 2026-12-07; Vorschlag, keine zugesagten Releases. Vor Implementierung PROJECT_STATUS.md und REVERSE_ENGINEERING.md lesen.
-
-| Version | Schwerpunkt | Akzeptanzkriterien |
-|---|---|---|
-| 0.7.0 | UI fertigstellen | Kompakte Statusleiste, initialer Laufzeit-Slider, während Lauf/Pause nur ±1, keine doppelte Bedienung, drei Tabs, Diagnose optional, verständliche Bluetooth-Liste, App-Name P&C Steuerung. Fehlerwarnungen erhalten. Nutzerfeedback und Regressionstests. |
-| 0.7.1 | Modularisierung | main.dart verkleinern; BLE-Controller, Screens, Diagnostik, Theme und Widgets trennen; keine Protokolländerung; Parser/Countdown/Befehlssequenzen testbar. |
-| 0.8.0 | Gespeicherte Einstellungen | Zuletzt verwendetes Gerät, manuell gespeicherte Geräte, Anzeigename bearbeiten/entfernen, Sollzeit, Stärke, Lichtpräferenzen lokal speichern. SharedPreferences als möglicher schlanker Ansatz, noch nicht beschlossen. Keine automatisch gesendeten Motorbefehle aus gespeicherten Werten. |
-| 0.8.1 | Verbindungskomfort | Zuletzt verwendetes Gerät anbieten, explizite Verbindung, verständliche Fehler, ggf. Wiederverbindung nach Prüfung; niemals automatischer Motorstart. Mehrgeräteverwaltung zunächst als gespeicherte Liste, parallele Motorsteuerung nicht belegt. |
-| 0.9.0 | Stabilisierung | Android/iOS, App-Lifecycle, Verbindungsverlust, Notification-Ausfall, Readback, Ablauf, Race Conditions, Fehlerzustände und Bedienung prüfen. Dark Mode und Sprache nach Bedarf. |
-| 0.9.1 | Weitere RE-Erkenntnisse | Issue #8, Firmwarevarianten, Device Information und total/Fehlersemantik weiter klären. Nur belegte Funktionen integrieren. |
-| 1.0.0 | Regulärer Release | Erst nach unabhängiger technischer Sicherheitsprüfung und Plattform-/Regressionstests. |
+Unverbindliche Vorschläge, keine Release-Zusagen. Der Fahrplan beschreibt mögliche nächste Schritte für den Entwicklungsstand `0.7.0+8`.
 
 ## Kurzfristig
-1. Aktuellen Branch und offene Issues/PRs prüfen.
-2. v0.7 UI am leeren Gerät testen: Start/Stop/Pause/Resume, Timer ±1 und Stärke ±1, Slider nur vor Start, Fehleranzeige, Verbindungsverlust, RGB/Helligkeit, Liste und Entwicklermodus. iOS-Name prüfen.
-3. Analyse/Testbefehle aus PROJECT_STATUS.md ausführen, Ergebnisse dokumentieren.
-4. v0.7 PR eröffnen/prüfen, erst nach Nutzerfreigabe mergen.
-5. Modularisierung getrennt durchführen; keine unnötigen Dependency-Updates oder CI.
 
-## Forschungs-TODO
-- #8 unbekannte LED-Characteristic / Rainbow: https://github.com/massenmacher/pauli_co_re/issues/8
-- APK-AOT-Referenzen für UUID-Getter und Reset-Bedingungen nachvollziehen.
-- Keine Roh-APK oder Mitschnitte mit personenbezogenen Geräteinformationen veröffentlichen.
+1. Android-Build, statische Analyse und Dart-Tests für den aktuellen Stand ausführen und Ergebnisse dokumentieren.
+2. Die aktuelle Oberfläche auf unterstützten Android-Geräten prüfen; iOS-Build und -Bedienung separat verifizieren.
+3. Zustandswechsel, Verbindungsverlust, fehlende BLE-Meldungen und Fehleranzeigen mit leerer Wiege und unter Aufsicht testen.
+4. Rückmeldungen und bestätigte Testergebnisse im Changelog festhalten.
+
+## Mögliche Weiterentwicklung
+
+- **Modularisierung:** BLE-Verwaltung, Ansichten, Diagnose und Darstellung schrittweise aus `lib/main.dart` auslagern, ohne dabei unbelegte Protokolländerungen vorzunehmen.
+- **Bedienungsstabilität:** Lebenszyklus, Wiederverbindung, Notifications, Zeitablauf und konkurrierende Aktionen auf Android und iOS prüfen. Eine Wiederverbindung darf niemals automatisch einen Motorstart auslösen.
+- **Protokollanalyse:** offene Fragen zu Zusatzbeleuchtung, Firmwarevarianten und Fehlersemantik nur anhand reproduzierbarer Beobachtungen weiter untersuchen.
+- **Release-Reife:** vor einer regulären Veröffentlichung unabhängige Sicherheitsbewertung sowie vollständige Plattform- und Regressionstests durchführen.
+
+## Offene Analyse
+
+- [Issue #8: unbekannte LED-Characteristic / Rainbow](https://github.com/massenmacher/pauli_co_re/issues/8)
+- Offene Fragen und Einschränkungen: [docs/REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md)
+
+Keine unbekannten Schreibwerte ausprobieren. Rohmitschnitte oder APKs mit personenbezogenen Geräteinformationen nicht veröffentlichen.

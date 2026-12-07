@@ -1,41 +1,42 @@
-# P&C Steuerung – Projektübergabe
+# Projektstatus
 
-Stand: 2026-12-07. Diese Datei ist der Einstiegspunkt für neue Entwicklungssitzungen ohne vorherigen Chat-Kontext.
+Stand: 7. Dezember 2026. Diese Datei fasst den im Repository enthaltenen Entwicklungsstand zusammen und dient als Einstieg für Mitwirkende.
 
-## Ziel
-Unabhängige lokale Flutter-App für Android und iOS als Ersatz der Original-App für den Pauli & CO pure Federwiegenmotor. Hersteller-App 1.1.2 (38) ist beim Nutzer noch vorhanden. Keine Serverpflicht. Kein Herstellerprodukt; experimentell, keine technische Sicherheitsfreigabe. Ausschließlich beaufsichtigte Tests ohne Baby, physischer Ausschalter erreichbar.
+## Ziel und Grenzen
 
-## Wo weiterarbeiten?
-- main: v0.6.1+7, am 07.12.2026 per GitHub-Dateiabfrage verifiziert.
-- fix/v0.6.1-controls: v0.6.1+7, Bugfixes #2–#5. PR #7 historisch; bei der letzten Suche kein offener PR, Issues #2–#5 nicht mehr offen.
-- feature/v0.7-ui: v0.7.0+8, aktiver UI-Entwicklungsstand. Vor neuen Änderungen Branch und PR-Status erneut prüfen. Keine automatische Zusammenführung.
-- Offenes Issue #8: unbekannte LED-Characteristic/Rainbow. https://github.com/massenmacher/pauli_co_re/issues/8
-- Versionshistorie: CHANGELOG.md.
-- Protokoll und Belege: docs/REVERSE_ENGINEERING.md.
-- Nächste Schritte: docs/ROADMAP.md.
+P&C Steuerung ist ein unabhängiger Flutter-Prototyp für die lokale Diagnose und Bedienung eines Pauli-&-CO-pure-Federwiegenmotors. Es besteht keine Serverpflicht. Die App ist kein Herstellerprodukt und wurde keiner unabhängigen technischen Sicherheitsprüfung unterzogen.
 
-## Implementiert / Nutzerfeedback
-- v0.4: BLE-Profilprüfung und Lesewerte am Android-Gerät getestet.
-- v0.5: RGB und Helligkeit einschließlich Rücklesen vom Nutzer erfolgreich getestet.
-- v0.6: Motorstart, Steuerung, Pause und Timerverlängerung vom Nutzer erfolgreich getestet. Keine allgemeine Sicherheitsvalidierung.
-- v0.6.1: lokaler Countdown mit monotoner Uhr, Stopp-Anzeige zurücksetzen, kompakte Bedienung, Stärke ±1; Status der einzelnen Hardwaretests nicht abschließend dokumentiert.
-- v0.7: drei Tabs Wiege/Licht/Einstellungen, Entwicklermodus für Diagnose, Demo, Rohwerte, UUIDs, JSON-Export und Polling; Standard ohne Polling. Dunkelblauer Grundfarbton, rosa Ring, HSV-Farbring mit Sättigungs-/Wertfläche, Helligkeit separat.
-- Nutzer hat mehrere v0.7-Zwischenstände kompiliert und ausprobiert. Feedback: keine Slider oder doppelte Einstellgruppen während Motor läuft; initiale Zeitwahl per Slider statt nur ±1; Akku/Geräteanzeige wie Mockup. Letzter Code enthält InitialDurationSlider (1–120 min, ±1) ausschließlich vor Start, DeviceStatusBar, Stärke ±1, kompakte Sitzungsbedienung. Bluetooth-Liste sortierbar: Pure zuerst (Standard), Name, Signal; normale Verbindung statt Diagnoseverbindung. App-Anzeigename P&C Steuerung in Flutter und Android verifiziert; iOS und README bei nächster Gelegenheit prüfen. Letzte Detailänderungen nicht einzeln als hardwaregetestet bestätigt.
+**Tests ausschließlich an einer leeren Wiege, unter Aufsicht und mit erreichbarem physischen Ausschalter durchführen. Nicht mit einem Baby verwenden.**
 
-## Code und Arbeitsweise
-lib/main.dart enthält weiterhin wesentliche BLE- und UI-Logik. lib/protocol.dart enthält UUIDs/ASCII-Parser; lib/motor_state.dart Zustandsmodell; lib/motor_commands.dart Befehlsabläufe; lib/countdown.dart lokale Schätzung; lib/widgets/cradle_controls.dart TimerRing, ValueStepper, DeviceStatusBar, InitialDurationSlider. lib/color_picker.dart HSV.
-Keine automatischen Wiederanläufe, kein Fehlerflag-Schreiben, keine unbekannten Schreibwerte. GATT-Schreibbestätigung ist kein Beweis mechanischer Funktion. Fehler und Verbindungsverlust müssen sichtbar bleiben. Diagnose nicht löschen, aus normaler UI auslagern. Änderungen klein und nachvollziehbar, CHANGELOG.md pflegen; keine GitHub Actions ohne ausdrücklichen Wunsch. Paketname/Bundle-ID nicht für kosmetische Umbenennung ändern.
+Der aktuelle Stand wurde am Gerät getestet. Erprobt wurden unter anderem Motorstart, Stärkeänderung, Pause/Fortsetzen und Timerverlängerung sowie die regulären Lichtfunktionen. Offen ist die Bedeutung eines Merkmals im Beleuchtungs-Cluster; ein Zusammenhang mit der „Rainbow“-Funktion wird vermutet. Details und Grenzen der Beobachtungen stehen im [Changelog](CHANGELOG.md) und in [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md).
 
-## Build und Test
-Nutzer meldete Flutter 3.50.1 / Dart 3.14.0, Android compile/targetSdk 37, flutter_blue_plus ^2.3.16, pubspec.lock eingecheckt. Keine erzwungenen Dependency-Overrides; native Plattformordner vorhanden. setup.py nicht erneut ausführen.
+**Nutzung auf eigene Gefahr.** Für Schäden durch Nutzung, Fehlbedienung oder Fehlfunktionen wird – soweit gesetzlich zulässig – keine Haftung übernommen. Unberührt bleiben insbesondere zwingende gesetzliche Haftung, etwa für Vorsatz, grobe Fahrlässigkeit, Schäden an Leben, Körper oder Gesundheit sowie nach dem Produkthaftungsgesetz. Die Wirksamkeit eines Haftungshinweises hängt vom konkreten Einsatz- und Rechtsverhältnis ab.
+
+## Stand im Repository
+
+- `main` enthält den zusammengeführten UI-Entwicklungsstand `0.7.0+8`.
+- Die App bietet Bereiche für Wiege, Licht und Einstellungen; technische Diagnosefunktionen sind im Entwicklermodus verfügbar.
+- BLE-Protokoll, Parser, Motorzustand, Befehlsabläufe und Countdown sind teilweise in eigene Dateien ausgelagert. Ein großer Teil der BLE- und UI-Logik liegt weiterhin in `lib/main.dart`.
+- Hardwaretests des aktuellen und früherer Entwicklungsstände sind im [Changelog](CHANGELOG.md) dokumentiert.
+- Offene Protokollfragen und die zugehörigen Belege stehen in [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md); nächste Vorschläge in [docs/ROADMAP.md](docs/ROADMAP.md).
+- Datenflüsse, Datenminimierung und rechtliche Grenzen: [docs/DATENSCHUTZ_UND_RECHT.md](docs/DATENSCHUTZ_UND_RECHT.md).
+
+## Wichtige technische Grenzen
+
+- Keine automatische Wiederaufnahme oder automatische Motorsteuerung beim Verbinden.
+- Kein Schreiben des Fehlerstatus und keine unbekannten Schreibwerte.
+- Unbekannte oder nicht bestätigte Gerätezustände dürfen nicht als sicherer Zustand interpretiert werden.
+- Eine GATT-Schreibbestätigung beweist weder mechanische Ausführung noch Sicherheit.
+- Diagnoseausgaben können Geräteinformationen enthalten. Vor einer Weitergabe prüfen.
+
+## Entwicklung
+
 ```sh
-git fetch origin
-git switch feature/v0.7-ui
-git pull
 flutter pub get
-python3 tools/check_static.py
 flutter analyze
 flutter test
-flutter run
 ```
-Flutter/Hardwaretests für neue Änderungen nicht behaupten, sofern nicht tatsächlich ausgeführt. iOS-Test steht aus. Vor Merge auf leere Wiege unter Aufsicht testen.
+
+Nur tatsächlich ausgeführte Prüfungen als erfolgreich dokumentieren. `flutter analyze` und `flutter test` sind keine Sicherheitsprüfungen. Für Hardwaretests gelten die oben genannten Einschränkungen.
+
+Versionsänderungen bitte in `CHANGELOG.md` festhalten. Protokolländerungen benötigen nachvollziehbare Belege in der Reverse-Engineering-Dokumentation. Keine CI- oder Abhängigkeitsänderungen ohne konkreten Bedarf.

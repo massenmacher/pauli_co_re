@@ -280,7 +280,9 @@ class _PureHomeState extends State<PureHome> {
       if (mounted && identical(activeDevice, d)) {
         await refresh();
         if (mounted && identical(activeDevice, d)) {
-          await readDeviceInformation(services.expand((service) => normalizeUuid(service.uuid.toString()) == '0000180a-0000-1000-8000-00805f9b34fb' ? service.characteristics : <BluetoothCharacteristic>[]));
+          if (developerMode) {
+            await readDeviceInformation(services.expand((service) => normalizeUuid(service.uuid.toString()) == '0000180a-0000-1000-8000-00805f9b34fb' ? service.characteristics : <BluetoothCharacteristic>[]));
+          }
           if (mounted && identical(activeDevice, d)) configurePoll();
         }
       }
@@ -619,12 +621,28 @@ class _PureHomeState extends State<PureHome> {
     ];
   }
   Future<void> copyProfile() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Diagnosedaten kopieren?'),
+        content: const Text(
+          'Der Export enthält den Bluetooth-Gerätenamen, Hersteller-/Modell-/Firmwareangaben (soweit verfügbar), '
+          'GATT-Profil, aktuelle Messwerte und zeitgestempelte Ereignisse. Beim Kopieren werden die Daten in die '
+          'Zwischenablage des Geräts gelegt. Prüfe den Inhalt vor dem Teilen und entferne nicht benötigte Angaben.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Kopieren')),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
     final data = const JsonEncoder.withIndent('  ').convert({
       'schema': 5, 'source': 'P&C Steuerung v0.7.0', 'device_name': profileName, 'device_information': deviceInformation,
       'mode': motorTest ? 'experimental motor test' : 'diagnosis and LED', 'polling': pollingEnabled, 'subscriptions': subscribed.toList(), 'motor_events': motorEvents, 'services': profile, 'values': values, 'sampled': sampled.map((k,v) => MapEntry(k,v.toIso8601String())),
     });
     await Clipboard.setData(ClipboardData(text: data));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Diagnose kopiert. In Chat einfügen.')));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Diagnosedaten in die Zwischenablage kopiert. Vor dem Teilen prüfen.')));
   }
   void adjustTimer(int delta) {
     setState(() { minutes = (minutes + delta).clamp(minMinutes, maxMinutes).toInt(); if (demoRunning || demoPaused) seconds = (seconds + delta * 60).clamp(0, maxMinutes * 60).toInt(); });
@@ -787,6 +805,6 @@ class _PureHomeState extends State<PureHome> {
     ...diagnosticProfileWidgets(),
     ],
     const Divider(),
-    const ListTile(title: Text('Über die App'), subtitle: Text('P&C Steuerung · v0.7.0\nUnabhängiger experimenteller Prototyp. Keine Sicherheitsfreigabe.')),
+    const ListTile(title: Text('Über die App'), subtitle: Text('P&C Steuerung · v0.7.0\nUnabhängiges Forschungs- und Entwicklungsprojekt. Experimenteller Prototyp ohne Herstellerfreigabe oder Sicherheitsprüfung. Nur beaufsichtigt an leerer Wiege testen; nicht mit einem Baby verwenden.')),
   ];
 }

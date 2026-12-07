@@ -5,7 +5,7 @@
 ## 0.7.0 (Entwicklung)
 
 - Geräteinformationen (Hersteller, Modell, Hardware-Revision, Firmware-Version) beim Verbinden optional lesen, in Einstellungen anzeigen und in Diagnoseexport Schema 5 aufnehmen. Fehlende Angaben blockieren die Profilprüfung nicht.
-- Im bestätigten Ruhezustand ausschließlich Start über volle Breite; laufend Stopp/Pause, pausiert Stopp/Fortsetzen. Bei unklarem Zustand Stopp statt Start. Neue Änderungen noch nicht kompiliert oder hardwaregetestet.
+- Im bestätigten Ruhezustand ausschließlich Start über volle Breite; laufend Stopp/Pause, pausiert Stopp/Fortsetzen. Bei unklarem Zustand Stopp statt Start.
 
 - Farbe und Helligkeit über eine gemeinsame Schaltfläche übernehmen; sequenzielle BLE-Schreibvorgänge mit separater Zustandsprüfung und Rücklesen, Teilerfolg anzeigen, keine automatische Wiederholung.
 
@@ -16,7 +16,7 @@
 - Drei Tabs: Wiege, Licht, Einstellungen. Technische Diagnose, Rohwerte, GATT-UUIDs, JSON-Export, Polling und Demo im Entwicklermodus.
 - Timer-Ring und kompakte Plus-/Minus-Bedienelemente in wiederverwendbare Widgets ausgelagert. Kompakte Statuszeile mit Bluetooth-Symbol, Gerätename, grafischer Akkuanzeige und Prozentwert. Vor Start Laufzeit-Slider (1–120 min) mit ±1-Minuten-Feineinstellung und Stärke-Stepper für lokale Sollwerte. Während einer Sitzung ausschließlich Plus-/Minus-Tasten für bestätigte Gerätewerte und gezielte Änderungen; keine Slider.
 - Licht-Bedienelemente ausgeblendet, wenn Änderungen nicht möglich sind. Fehlermeldungen bleiben sichtbar. Testmodus kann bei aktiver, pausierter oder unklarer Motoraktivität nicht deaktiviert werden.
-- Nutzer hat die vorherige v0.7-Überarbeitung neu kompiliert und getestet. Statuszeile und initiale Laufzeitwahl daraufhin angepasst; diese jüngsten Änderungen noch nicht kompiliert oder hardwaregetestet. Keine Änderung der Motor-Schreibsequenzen und keine Sicherheitsfreigabe.
+- Der aktuelle Stand wurde vom Nutzer kompiliert und am Gerät getestet. Motorsteuerung und reguläre Lichtfunktionen wurden erprobt. Die Funktion des zusätzlichen Merkmals im Beleuchtungs-Cluster ist weiterhin offen; ein Zusammenhang mit „Rainbow“ wird vermutet. An den Motor-Schreibsequenzen wurden in dieser UI-Überarbeitung keine Änderungen vorgenommen.
 
 ## 0.6.1
 Lokale Countdown-Schätzung mit monotoner Uhr, Rücksetzen der Anzeige nach bestätigtem Stopp, kompakte laufende Bedienung und Stärke ±1. Issues #2–#5. Hardwaretest von v0.6 durch Nutzer erfolgreich (Start, Steuerung, Pause, Zeitverlängerung); neue Änderungen noch nicht kompiliert oder am Gerät geprüft. Keine Sicherheitsfreigabe.
