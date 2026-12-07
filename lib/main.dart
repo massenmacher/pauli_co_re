@@ -487,10 +487,12 @@ class _PureHomeState extends State<PureHome> {
     final canAdjust = motorSettingsReady && known;
     final error = Theme.of(context).colorScheme.error;
     return [
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.bluetooth_connected),
-        title: Text(profileName ?? 'Pure'),
-        subtitle: Text(current('charging') == '1' ? 'Netzversorgung beim Einschalten' : current('charging') == '0' ? 'Akkubetrieb beim Einschalten' : 'Versorgung unbekannt'),
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.battery_std), Text('${current('battery') ?? '—'} %')])),
+      DeviceStatusBar(
+        deviceName: profileName ?? 'Pure',
+        battery: int.tryParse(current('battery') ?? ''),
+        mainsAtStartup: current('charging') == '1' ? true : current('charging') == '0' ? false : null,
+        connected: activeDevice != null && !busy,
+      ),
       const Text('Experimenteller Betrieb · nur ohne Baby und unter Aufsicht', textAlign: TextAlign.center),
       if (motor.errorState == MotorErrorState.reported || faultReported)
         Card(color: Theme.of(context).colorScheme.errorContainer, child: ListTile(
@@ -507,9 +509,9 @@ class _PureHomeState extends State<PureHome> {
       const SizedBox(height: 20),
       if (motorTest) ...[
         if (idle) ...[
-          ValueStepper(key: const Key('setup-time'), label: 'Laufzeit', value: '$targetMinutes min', decrementLabel: 'Laufzeit um eine Minute reduzieren', incrementLabel: 'Laufzeit um eine Minute erhöhen',
-            onDecrease: canAdjust && targetMinutes > minMinutes ? () => setState(() => targetMinutes--) : null,
-            onIncrease: canAdjust && targetMinutes < maxMinutes ? () => setState(() => targetMinutes++) : null),
+          InitialDurationSlider(key: const Key('setup-time'),
+            minutes: targetMinutes, minimum: minMinutes, maximum: maxMinutes,
+            onChanged: canAdjust ? (v) => setState(() => targetMinutes = v) : null),
           ValueStepper(key: const Key('setup-swing'), label: 'Schwingstärke', value: '$targetSwing', decrementLabel: 'Startstärke reduzieren', incrementLabel: 'Startstärke erhöhen',
             onDecrease: canAdjust && targetSwing > minSwing ? () => setState(() => targetSwing--) : null,
             onIncrease: canAdjust && targetSwing < maxSwing ? () => setState(() => targetSwing++) : null),
